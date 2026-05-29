@@ -98,7 +98,10 @@ function renderChart() {
       backgroundColor: 'rgba(15,23,42,0.92)',
       borderColor: 'rgba(103,232,249,0.25)',
       textStyle: { color: '#e2e8f0' },
-      valueFormatter: (value) => Number(value).toLocaleString(),
+      formatter: formatTooltip,
+    },
+    axisPointer: {
+      link: [{ xAxisIndex: [0, 1] }],
     },
     legend: {
       show: false,
@@ -235,9 +238,65 @@ function resizeChart() {
   chartInstance?.resize()
 }
 
+function formatTooltip(params) {
+  const items = Array.isArray(params) ? params : [params]
+  const time = items[0]?.axisValue ?? ''
+  const priceItem = items.find((item) => item.seriesName === '加權指數')
+  const point = points.value.find((item) => item.time === time)
+  const price = Number(priceItem?.value)
+  const volume = Number(point?.volume)
+  const priceLine = Number.isFinite(price)
+    ? `<div class="echarts-tooltip-row"><span>● 加權指數</span><strong>${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>`
+    : ''
+  const volumeLine = Number.isFinite(volume)
+    ? `<div class="echarts-tooltip-row"><span>● 成交量</span><strong>${formatVolumeTooltip(volume)}</strong></div>`
+    : ''
+
+  return `
+    <div class="echarts-tooltip">
+      <div class="echarts-tooltip-time">${time}</div>
+      ${priceLine}
+      ${volumeLine}
+    </div>
+  `
+}
+
 function formatVolumeAxis(value) {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
   if (value >= 10_000) return `${Math.round(value / 10_000)}萬`
   return value.toLocaleString()
 }
+
+function formatVolumeTooltip(value) {
+  if (value >= 10_000) return `${(value / 10_000).toFixed(1)} 萬張`
+  return `${value.toLocaleString()} 張`
+}
 </script>
+
+<style scoped>
+:deep(.echarts-tooltip) {
+  min-width: 180px;
+}
+
+:deep(.echarts-tooltip-time) {
+  margin-bottom: 8px;
+  color: #e2e8f0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+:deep(.echarts-tooltip-row) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+:deep(.echarts-tooltip-row strong) {
+  color: #f8fafc;
+  font-size: 15px;
+}
+</style>
