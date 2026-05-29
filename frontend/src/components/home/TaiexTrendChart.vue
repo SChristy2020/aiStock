@@ -17,68 +17,22 @@
       </div>
     </div>
 
-    <svg class="h-[330px] w-full overflow-visible" viewBox="0 0 760 330" role="img" aria-label="加權指數今日走勢">
-      <defs>
-        <linearGradient id="taiexArea" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.34" />
-          <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.04" />
-        </linearGradient>
-      </defs>
-
-      <g class="text-slate-500">
-        <line v-for="x in verticalGrid" :key="`v-${x}`" :x1="x" :x2="x" y1="22" y2="220" stroke="currentColor" stroke-opacity="0.18" />
-        <line v-for="y in priceGrid" :key="`p-${y}`" x1="72" x2="720" :y1="y" :y2="y" stroke="currentColor" stroke-opacity="0.18" />
-        <line x1="72" x2="720" y1="220" y2="220" stroke="currentColor" stroke-opacity="0.22" />
-        <line x1="72" x2="720" y1="260" y2="260" stroke="currentColor" stroke-opacity="0.18" />
-        <line x1="72" x2="720" y1="316" y2="316" stroke="currentColor" stroke-opacity="0.18" />
-      </g>
-
-      <path :d="areaPath" fill="url(#taiexArea)" />
-      <path :d="linePath" fill="none" stroke="#93c5fd" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" />
-      <line
-        v-if="previousCloseY"
-        x1="72"
-        x2="720"
-        :y1="previousCloseY"
-        :y2="previousCloseY"
-        stroke="#64748b"
-        stroke-dasharray="7 7"
-        stroke-width="2"
-      />
-
-      <g>
-        <rect
-          v-for="bar in volumeBars"
-          :key="bar.key"
-          :x="bar.x"
-          :y="bar.y"
-          :width="bar.width"
-          :height="bar.height"
-          fill="#67e8f9"
-          opacity="0.55"
-          rx="1"
-        />
-      </g>
-
-      <g class="text-[18px]">
-        <text v-for="label in leftLabels" :key="label.text" x="54" :y="label.y" fill="currentColor" text-anchor="end" :class="label.class">
-          {{ label.text }}
-        </text>
-        <text v-for="label in rightLabels" :key="label.text" x="742" :y="label.y" fill="currentColor" text-anchor="start" :class="label.class">
-          {{ label.text }}
-        </text>
-        <text v-for="label in timeLabels" :key="label.text" :x="label.x" y="246" fill="#94a3b8" text-anchor="middle">
-          {{ label.text }}
-        </text>
-        <text x="54" y="266" fill="#94a3b8" text-anchor="end">{{ maxVolumeLabel }}</text>
-        <text x="54" y="318" fill="#94a3b8" text-anchor="end">0</text>
-      </g>
-    </svg>
+    <div ref="chartElement" class="h-[360px] w-full"></div>
   </article>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { BarChart, LineChart } from 'echarts/charts'
+import {
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+} from 'echarts/components'
+import * as echarts from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 const props = defineProps({
   chart: {
@@ -87,106 +41,203 @@ const props = defineProps({
   },
 })
 
-const chartPoints = computed(() => props.chart.points ?? [])
+const chartElement = ref(null)
+let chartInstance = null
+
 const isDown = computed(() => String(props.chart.change ?? '').startsWith('-'))
-const priceGrid = [22, 88, 154, 220]
-const verticalGrid = [72, 234, 396, 558, 720]
+const points = computed(() => props.chart.points ?? [])
 
-const values = computed(() => chartPoints.value.map((point) => Number(point.value)).filter(Number.isFinite))
-const volumes = computed(() => chartPoints.value.map((point) => Number(point.volume) || 0))
-
-const priceRange = computed(() => {
-  const allValues = [...values.value, Number(props.chart.previousClose)].filter(Number.isFinite)
-  const min = Math.min(...allValues)
-  const max = Math.max(...allValues)
-  const padding = Math.max((max - min) * 0.12, 20)
-  return { min: min - padding, max: max + padding }
+onMounted(() => {
+  nextTick(() => {
+    initChart()
+    renderChart()
+    window.addEventListener('resize', resizeChart)
+  })
 })
 
-const maxVolume = computed(() => Math.max(...volumes.value, 1))
-
-const plotPoints = computed(() => {
-  const count = Math.max(chartPoints.value.length - 1, 1)
-  return chartPoints.value.map((point, index) => ({
-    x: 72 + (index / count) * 648,
-    y: scalePrice(Number(point.value)),
-  }))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', resizeChart)
+  chartInstance?.dispose()
+  chartInstance = null
 })
 
-const linePath = computed(() => {
-  if (!plotPoints.value.length) return ''
-  return plotPoints.value.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ')
-})
+watch(
+  () => props.chart,
+  () => renderChart(),
+  { deep: true }
+)
 
-const areaPath = computed(() => {
-  if (!plotPoints.value.length) return ''
-  const first = plotPoints.value[0]
-  const last = plotPoints.value[plotPoints.value.length - 1]
-  return `${linePath.value} L ${last.x.toFixed(2)} 220 L ${first.x.toFixed(2)} 220 Z`
-})
+function initChart() {
+  if (!chartElement.value || chartInstance) return
+  chartInstance = echarts.init(chartElement.value, null, { renderer: 'canvas' })
+}
 
-const previousCloseY = computed(() => {
+function renderChart() {
+  if (!chartInstance) return
+
+  const labels = points.value.map((point) => point.time)
+  const prices = points.value.map((point) => Number(point.value))
+  const volumes = points.value.map((point) => Number(point.volume) || 0)
   const previousClose = Number(props.chart.previousClose)
-  return Number.isFinite(previousClose) && previousClose > 0 ? scalePrice(previousClose) : null
-})
+  const finitePrices = [...prices, previousClose].filter(Number.isFinite)
+  const minPrice = Math.min(...finitePrices)
+  const maxPrice = Math.max(...finitePrices)
+  const padding = Math.max((maxPrice - minPrice) * 0.12, 20)
 
-const volumeBars = computed(() => {
-  const count = Math.max(chartPoints.value.length, 1)
-  const width = Math.max(2, 648 / count - 2)
-  return chartPoints.value.map((point, index) => {
-    const height = Math.max(((Number(point.volume) || 0) / maxVolume.value) * 56, 1)
-    return {
-      key: `${point.time}-${index}`,
-      x: 72 + (index / Math.max(count - 1, 1)) * 648 - width / 2,
-      y: 316 - height,
-      width,
-      height,
-    }
+  chartInstance.setOption({
+    animation: false,
+    backgroundColor: 'transparent',
+    color: ['#93c5fd', '#67e8f9'],
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: {
+        type: 'cross',
+        lineStyle: { color: 'rgba(148,163,184,0.45)' },
+        crossStyle: { color: 'rgba(148,163,184,0.45)' },
+      },
+      backgroundColor: 'rgba(15,23,42,0.92)',
+      borderColor: 'rgba(103,232,249,0.25)',
+      textStyle: { color: '#e2e8f0' },
+      valueFormatter: (value) => Number(value).toLocaleString(),
+    },
+    legend: {
+      show: false,
+    },
+    grid: [
+      { left: 64, right: 64, top: 18, height: 210 },
+      { left: 64, right: 64, top: 270, height: 60 },
+    ],
+    xAxis: [
+      {
+        type: 'category',
+        boundaryGap: false,
+        data: labels,
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.25)' } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: '#94a3b8',
+          fontSize: 14,
+          interval: (_index, value) => ['10:00', '11:00', '12:00', '13:00'].includes(value),
+        },
+        splitLine: {
+          show: true,
+          lineStyle: { color: 'rgba(148,163,184,0.14)' },
+        },
+      },
+      {
+        type: 'category',
+        gridIndex: 1,
+        boundaryGap: true,
+        data: labels,
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.2)' } },
+        axisTick: { show: false },
+        axisLabel: { show: false },
+        splitLine: {
+          show: true,
+          lineStyle: { color: 'rgba(148,163,184,0.12)' },
+        },
+      },
+    ],
+    yAxis: [
+      {
+        type: 'value',
+        min: Math.floor(minPrice - padding),
+        max: Math.ceil(maxPrice + padding),
+        splitNumber: 3,
+        axisLabel: {
+          color: (value) => (value < previousClose ? '#86efac' : '#fca5a5'),
+          fontSize: 14,
+          formatter: (value) => Math.round(value).toString(),
+        },
+        splitLine: {
+          lineStyle: { color: 'rgba(148,163,184,0.14)' },
+        },
+      },
+      {
+        type: 'value',
+        min: Math.floor(minPrice - padding),
+        max: Math.ceil(maxPrice + padding),
+        splitNumber: 3,
+        position: 'right',
+        axisLabel: {
+          color: (value) => (value < previousClose ? '#86efac' : '#fca5a5'),
+          fontSize: 14,
+          formatter: (value) => {
+            if (!previousClose) return '0.00%'
+            const percent = ((value - previousClose) / previousClose) * 100
+            return `${percent >= 0 ? '+' : ''}${percent.toFixed(2)}%`
+          },
+        },
+        splitLine: { show: false },
+      },
+      {
+        type: 'value',
+        gridIndex: 1,
+        splitNumber: 2,
+        axisLabel: {
+          color: '#94a3b8',
+          fontSize: 14,
+          formatter: formatVolumeAxis,
+        },
+        splitLine: {
+          lineStyle: { color: 'rgba(148,163,184,0.12)' },
+        },
+      },
+    ],
+    series: [
+      {
+        name: '加權指數',
+        type: 'line',
+        data: prices,
+        smooth: true,
+        showSymbol: false,
+        lineStyle: { width: 3, color: '#93c5fd' },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(147,197,253,0.34)' },
+              { offset: 1, color: 'rgba(147,197,253,0.04)' },
+            ],
+          },
+        },
+        markLine: Number.isFinite(previousClose)
+          ? {
+              symbol: 'none',
+              silent: true,
+              lineStyle: { color: '#64748b', type: 'dashed', width: 2 },
+              label: { show: false },
+              data: [{ yAxis: previousClose }],
+            }
+          : undefined,
+      },
+      {
+        name: '成交量',
+        type: 'bar',
+        xAxisIndex: 1,
+        yAxisIndex: 2,
+        data: volumes,
+        barWidth: '70%',
+        itemStyle: {
+          color: 'rgba(103,232,249,0.55)',
+          borderRadius: [2, 2, 0, 0],
+        },
+      },
+    ],
   })
-})
+}
 
-const leftLabels = computed(() => {
-  return priceGrid.map((y, index) => {
-    const value = priceRange.value.max - (index / (priceGrid.length - 1)) * (priceRange.value.max - priceRange.value.min)
-    return {
-      y: y + 6,
-      text: Math.round(value).toString(),
-      class: index === priceGrid.length - 1 ? 'text-emerald-300' : 'text-red-300',
-    }
-  })
-})
+function resizeChart() {
+  chartInstance?.resize()
+}
 
-const rightLabels = computed(() => {
-  const previousClose = Number(props.chart.previousClose)
-  return priceGrid.map((y, index) => {
-    const value = priceRange.value.max - (index / (priceGrid.length - 1)) * (priceRange.value.max - priceRange.value.min)
-    const percent = previousClose ? ((value - previousClose) / previousClose) * 100 : 0
-    return {
-      y: y + 6,
-      text: `${percent >= 0 ? '+' : ''}${percent.toFixed(2)}%`,
-      class: percent < 0 ? 'text-emerald-300' : 'text-red-300',
-    }
-  })
-})
-
-const timeLabels = computed(() => {
-  const labels = ['10:00', '11:00', '12:00', '13:00']
-  return labels.map((time) => {
-    const index = chartPoints.value.findIndex((point) => point.time >= time)
-    const ratio = index >= 0 ? index / Math.max(chartPoints.value.length - 1, 1) : 0
-    return { text: time, x: 72 + ratio * 648 }
-  })
-})
-
-const maxVolumeLabel = computed(() => {
-  const value = maxVolume.value
+function formatVolumeAxis(value) {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
-  if (value >= 10_000) return `${(value / 10_000).toFixed(0)}萬`
+  if (value >= 10_000) return `${Math.round(value / 10_000)}萬`
   return value.toLocaleString()
-})
-
-function scalePrice(value) {
-  const range = priceRange.value.max - priceRange.value.min || 1
-  return 220 - ((value - priceRange.value.min) / range) * 198
 }
 </script>
