@@ -10,6 +10,7 @@
       :stocks="activeRanking"
       @select-tab="selectedTab = $event"
       @ask-stock="askStock"
+      @view-stock="viewStock"
     />
     <HotTopics :topics="topics" @ask-topic="askTopic" />
   </main>
@@ -160,6 +161,10 @@ function goToChat(text) {
 
 function askStock(stock) {
   goToChat(`請幫我分析 ${stock.symbol} ${stock.name} 的行情、新聞、財報與技術面`)
+}
+
+function viewStock(stock) {
+  router.push({ name: 'stock-detail', params: { symbol: stock.symbol } })
 }
 
 function askTopic(topic) {

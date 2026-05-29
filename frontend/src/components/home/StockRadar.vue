@@ -48,7 +48,7 @@
                   問 AI
                 </button>
                 <button class="min-h-8 rounded-md border border-cyan-100/10 bg-white/6 px-3 text-sm font-extrabold text-slate-200 transition hover:bg-white/12" type="button">自選</button>
-                <button class="min-h-8 rounded-md border border-cyan-100/10 bg-white/6 px-3 text-sm font-extrabold text-slate-200 transition hover:bg-white/12" type="button">分析</button>
+                <button class="min-h-8 rounded-md border border-cyan-100/10 bg-white/6 px-3 text-sm font-extrabold text-slate-200 transition hover:bg-white/12" type="button" @click="$emit('view-stock', stock)">詳情</button>
               </span>
             </div>
           </div>
@@ -76,5 +76,5 @@ defineProps({
   },
 })
 
-defineEmits(['select-tab', 'ask-stock'])
+defineEmits(['select-tab', 'ask-stock', 'view-stock'])
 </script>

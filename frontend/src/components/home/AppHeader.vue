@@ -26,5 +26,6 @@ const navItems = [
   { to: '/sectors', label: '主題頁' },
   { to: '/#rankings', label: '排行' },
   { to: '/#topics', label: '題材' },
+  { to: '/stocks/2330', label: '股票詳情' },
 ]
 </script>

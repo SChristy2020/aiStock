@@ -6,7 +6,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 from datetime import datetime, timezone, timedelta
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -31,6 +31,7 @@ YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?ran
 YAHOO_STOCK_CHART_URL_TEMPLATE = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}.TW?range=1d&interval=5m"
 CACHE_TTL_SECONDS = 300
 _home_cache: dict[str, Any] = {"expires_at": 0, "payload": None}
+_stock_detail_cache: dict[str, dict[str, Any]] = {}
 TAIPEI_TZ = timezone(timedelta(hours=8))
 
 INDUSTRY_NAMES = {
@@ -206,11 +207,320 @@ def home_snapshot():
     return payload
 
 
+@app.get("/api/stocks/{symbol}")
+def stock_detail(symbol: str):
+    cleaned_symbol = clean_text(symbol).upper().replace(".TW", "")
+    if not cleaned_symbol.isdigit() or len(cleaned_symbol) != 4:
+        raise HTTPException(status_code=400, detail="symbol must be a 4 digit TWSE stock code")
+
+    cache_key = cleaned_symbol
+    cached = _stock_detail_cache.get(cache_key)
+    if cached and cached["expires_at"] > time.time():
+        return cached["payload"]
+
+    try:
+        payload = build_stock_detail_payload(cleaned_symbol)
+    except Exception as exc:
+        payload = fallback_stock_detail_payload(cleaned_symbol, str(exc))
+
+    _stock_detail_cache[cache_key] = {
+        "expires_at": time.time() + CACHE_TTL_SECONDS,
+        "payload": payload,
+    }
+    return payload
+
+
 @app.post("/api/chat")
 def create_chat(request: ChatRequest):
     return {
         "question": request.question,
         "answer": "AI 分析服務已收到你的問題。下一步可串接 LLM，並把即時行情、新聞與財報資料一起送進上下文。",
+    }
+
+
+def build_stock_detail_payload(symbol: str) -> dict[str, Any]:
+    stocks = normalize_stocks(fetch_twse_json("/exchangeReport/STOCK_DAY_ALL"))
+    stock = next((item for item in stocks if item["symbol"] == symbol), None)
+    company_profile = find_company_profile(symbol)
+    chart_payload = fetch_json_url(
+        f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(symbol)}.TW?range=6mo&interval=1d",
+        timeout=8,
+    )
+    candles = build_stock_candles(chart_payload)
+    quote_data = build_stock_quote(symbol, stock, chart_payload, candles)
+    name = stock.get("name") if stock else profile_value(company_profile, ["公司簡稱", "公司名稱", "Name"])
+    latest_close = parse_number(quote_data.get("price"))
+    previous_close = parse_number(quote_data.get("previousClose"))
+    change_percent = parse_number(str(quote_data.get("changePercent", "")).replace("%", "")) or 0
+
+    return {
+        "symbol": symbol,
+        "name": name or symbol,
+        "market": "TWSE",
+        "marketStatus": "延遲行情",
+        "updatedAt": datetime.now(TAIPEI_TZ).strftime("%Y-%m-%d %H:%M"),
+        "source": "TWSE OpenAPI + Yahoo Finance",
+        "quote": quote_data,
+        "candles": candles,
+        "fundamentals": build_fundamental_items(company_profile, stock, latest_close),
+        "chips": build_chip_items(stock),
+        "technicals": build_technical_items(candles, previous_close),
+        "news": build_stock_news_summary(symbol, name or symbol, change_percent),
+        "aiAnalysis": build_ai_stock_analysis(name or symbol, stock, candles, change_percent),
+    }
+
+
+def find_company_profile(symbol: str) -> dict[str, Any]:
+    for profile in fetch_twse_json("/opendata/t187ap03_L"):
+        if symbol in {clean_text(value) for value in profile.values()}:
+            return profile
+    return {}
+
+
+def profile_value(profile: dict[str, Any], candidates: list[str]) -> str:
+    for key in candidates:
+        value = clean_text(profile.get(key))
+        if value:
+            return value
+    for key, value in profile.items():
+        key_text = clean_text(key)
+        if any(token in key_text for token in candidates):
+            text = clean_text(value)
+            if text:
+                return text
+    return ""
+
+
+def build_stock_quote(
+    symbol: str,
+    stock: dict[str, Any] | None,
+    chart_payload: dict[str, Any],
+    candles: list[dict[str, Any]],
+) -> dict[str, str]:
+    result = (chart_payload.get("chart", {}).get("result") or [{}])[0]
+    meta = result.get("meta", {})
+    last_candle = candles[-1] if candles else {}
+    previous_candle = candles[-2] if len(candles) > 1 else {}
+
+    price = parse_number(meta.get("regularMarketPrice"))
+    if price is None and stock:
+        price = stock.get("price")
+    if price is None:
+        price = last_candle.get("close")
+
+    previous_close = parse_number(meta.get("chartPreviousClose")) or previous_candle.get("close")
+    change = (price - previous_close) if price is not None and previous_close else (stock.get("changeAmount") if stock else 0)
+    change_percent = (change / previous_close * 100) if previous_close else (stock.get("changePercent") if stock else 0)
+    high = last_candle.get("high") or parse_number(meta.get("regularMarketDayHigh"))
+    low = last_candle.get("low") or parse_number(meta.get("regularMarketDayLow"))
+    amplitude = ((high - low) / previous_close * 100) if high and low and previous_close else 0
+
+    return {
+        "price": format_number(price, 2).rstrip("0").rstrip("."),
+        "change": f"{change:+.2f}" if change is not None else "-",
+        "changePercent": format_percent(change_percent or 0),
+        "open": format_number(last_candle.get("open"), 2).rstrip("0").rstrip("."),
+        "high": format_number(high, 2).rstrip("0").rstrip("."),
+        "low": format_number(low, 2).rstrip("0").rstrip("."),
+        "volume": format_shares(stock.get("volume") if stock else last_candle.get("volume") or 0),
+        "previousClose": format_number(previous_close, 2).rstrip("0").rstrip("."),
+        "tradeValue": f"{(stock.get('tradeValue', 0) / 100_000_000):,.1f} 億" if stock else "-",
+        "amplitude": format_percent(amplitude),
+        "symbol": symbol,
+    }
+
+
+def build_stock_candles(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    result = payload.get("chart", {}).get("result") or []
+    if not result:
+        return []
+    chart = result[0]
+    timestamps = chart.get("timestamp") or []
+    quote_data = (chart.get("indicators", {}).get("quote") or [{}])[0]
+    opens = quote_data.get("open") or []
+    highs = quote_data.get("high") or []
+    lows = quote_data.get("low") or []
+    closes = quote_data.get("close") or []
+    volumes = quote_data.get("volume") or []
+
+    candles = []
+    for index, timestamp in enumerate(timestamps):
+        values = [opens, highs, lows, closes]
+        if any(index >= len(series) or series[index] is None for series in values):
+            continue
+        candles.append(
+            {
+                "date": datetime.fromtimestamp(timestamp, TAIPEI_TZ).strftime("%m/%d"),
+                "open": round(float(opens[index]), 2),
+                "high": round(float(highs[index]), 2),
+                "low": round(float(lows[index]), 2),
+                "close": round(float(closes[index]), 2),
+                "volume": int(volumes[index] or 0) if index < len(volumes) else 0,
+            }
+        )
+    return candles
+
+
+def build_fundamental_items(
+    profile: dict[str, Any],
+    stock: dict[str, Any] | None,
+    latest_close: float | None,
+) -> list[dict[str, str]]:
+    capital = first_profile_value(profile, ["實收資本額", "資本額"])
+    industry = first_profile_value(profile, ["產業別", "產業"])
+    chairman = first_profile_value(profile, ["董事長"])
+    spokesperson = first_profile_value(profile, ["發言人"])
+    trade_value = stock.get("tradeValue", 0) if stock else 0
+    turnover_hint = "高流動性" if trade_value >= 1_000_000_000 else "一般流動性"
+
+    return [
+        {"label": "產業別", "value": industry or "上市公司"},
+        {"label": "實收資本額", "value": capital or "-"},
+        {"label": "董事長", "value": chairman or "-"},
+        {"label": "發言人", "value": spokesperson or "-"},
+        {"label": "成交值概況", "value": turnover_hint},
+        {"label": "價格區間", "value": "高價股" if latest_close and latest_close >= 500 else "一般價位"},
+    ]
+
+
+def first_profile_value(profile: dict[str, Any], tokens: list[str]) -> str:
+    for key, value in profile.items():
+        if any(token in clean_text(key) for token in tokens):
+            return clean_text(value)
+    return ""
+
+
+def build_chip_items(stock: dict[str, Any] | None) -> list[dict[str, str]]:
+    volume = stock.get("volume", 0) if stock else 0
+    trade_value = stock.get("tradeValue", 0) if stock else 0
+    transaction = stock.get("transaction", 0) if stock else 0
+    average_ticket = trade_value / transaction if transaction else 0
+    activity = "量能放大" if volume >= 20_000_000 else "量能普通"
+    liquidity = "主流資金關注" if trade_value >= 3_000_000_000 else "資金熱度中性"
+
+    return [
+        {"label": "成交量", "value": format_shares(volume)},
+        {"label": "成交值", "value": f"{trade_value / 100_000_000:,.1f} 億"},
+        {"label": "成交筆數", "value": f"{transaction:,.0f}"},
+        {"label": "單筆均值", "value": f"{average_ticket:,.0f}"},
+        {"label": "量能判讀", "value": activity},
+        {"label": "資金熱度", "value": liquidity},
+    ]
+
+
+def build_technical_items(candles: list[dict[str, Any]], previous_close: float | None) -> list[dict[str, str]]:
+    closes = [item["close"] for item in candles]
+    ma5 = moving_average(closes, 5)
+    ma20 = moving_average(closes, 20)
+    ma60 = moving_average(closes, 60)
+    latest = closes[-1] if closes else 0
+    trend = "多方排列" if latest and latest >= ma5 >= ma20 else "區間整理"
+    support = min((item["low"] for item in candles[-20:]), default=0)
+    pressure = max((item["high"] for item in candles[-20:]), default=0)
+    day_change = ((latest - previous_close) / previous_close * 100) if latest and previous_close else 0
+
+    return [
+        {"label": "MA5", "value": format_number(ma5, 2)},
+        {"label": "MA20", "value": format_number(ma20, 2)},
+        {"label": "MA60", "value": format_number(ma60, 2)},
+        {"label": "短線型態", "value": trend},
+        {"label": "20 日支撐", "value": format_number(support, 2)},
+        {"label": "20 日壓力", "value": format_number(pressure, 2)},
+        {"label": "當日漲跌", "value": format_percent(day_change)},
+    ]
+
+
+def moving_average(values: list[float], period: int) -> float:
+    if not values:
+        return 0
+    sample = values[-period:]
+    return sum(sample) / len(sample)
+
+
+def build_stock_news_summary(symbol: str, name: str, change_percent: float) -> list[dict[str, str]]:
+    tone = "上漲" if change_percent >= 0 else "下跌"
+    today = datetime.now(TAIPEI_TZ).strftime("%Y-%m-%d")
+    return [
+        {
+            "type": "行情摘要",
+            "date": today,
+            "title": f"{name} 今日股價{tone} {format_percent(change_percent)}",
+            "summary": "系統依據 TWSE 與 Yahoo Finance 行情資料產生摘要，實際投資前仍需搭配公司公告與法說資料交叉確認。",
+        },
+        {
+            "type": "財報摘要",
+            "date": today,
+            "title": f"{symbol} 基本面追蹤",
+            "summary": "目前頁面先呈現公司基本資料與量價推估，後續可接入 MOPS 財報、營收與法人說明會資料。",
+        },
+        {
+            "type": "法說追蹤",
+            "date": today,
+            "title": "法說與重大訊息待串接",
+            "summary": "保留法說會、重大訊息與新聞摘要區塊，方便後續接入公開資訊觀測站或新聞 API。",
+        },
+    ]
+
+
+def build_ai_stock_analysis(
+    name: str,
+    stock: dict[str, Any] | None,
+    candles: list[dict[str, Any]],
+    change_percent: float,
+) -> dict[str, Any]:
+    closes = [item["close"] for item in candles]
+    latest = closes[-1] if closes else 0
+    ma20 = moving_average(closes, 20)
+    volume = stock.get("volume", 0) if stock else 0
+    is_strong = latest and ma20 and latest >= ma20 and change_percent >= 0
+    rating = "偏多觀察" if is_strong else "中性觀察"
+    volume_text = "量能活絡" if volume >= 20_000_000 else "量能尚可"
+    trend_text = "站上月線" if latest and ma20 and latest >= ma20 else "仍在月線附近整理"
+
+    return {
+        "rating": rating,
+        "summary": f"{name} 目前{trend_text}，今日漲跌幅 {format_percent(change_percent)}，{volume_text}。短線可觀察 20 日支撐與量能是否延續，並搭配基本面事件確認趨勢品質。",
+        "tags": [rating, trend_text, volume_text],
+    }
+
+
+def fallback_stock_detail_payload(symbol: str, error: str) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "name": symbol,
+        "market": "TWSE",
+        "marketStatus": "資料暫缺",
+        "updatedAt": datetime.now(TAIPEI_TZ).strftime("%Y-%m-%d %H:%M"),
+        "source": "fallback",
+        "quote": {
+            "price": "-",
+            "change": "-",
+            "changePercent": "-",
+            "open": "-",
+            "high": "-",
+            "low": "-",
+            "volume": "-",
+            "previousClose": "-",
+            "tradeValue": "-",
+            "amplitude": "-",
+        },
+        "candles": [],
+        "fundamentals": [{"label": "資料狀態", "value": "暫無資料"}],
+        "chips": [{"label": "資料狀態", "value": "暫無資料"}],
+        "technicals": [{"label": "資料狀態", "value": "暫無資料"}],
+        "news": [
+            {
+                "type": "系統",
+                "date": datetime.now(TAIPEI_TZ).strftime("%Y-%m-%d"),
+                "title": "資料讀取失敗",
+                "summary": error,
+            }
+        ],
+        "aiAnalysis": {
+            "rating": "資料不足",
+            "summary": "目前缺少行情與 K 線資料，暫不產生投資結論。",
+            "tags": ["觀察"],
+        },
     }
 
 
