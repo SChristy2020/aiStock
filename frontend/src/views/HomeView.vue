@@ -1,8 +1,8 @@
 <template>
-  <main class="min-h-screen bg-[linear-gradient(180deg,rgba(6,13,18,0.94)_0,rgba(8,16,22,0.88)_420px,rgba(8,16,22,0.98)_900px),url('https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=1800&q=80')] bg-cover bg-fixed bg-top bg-no-repeat">
+  <main class="relative min-h-screen overflow-hidden bg-[linear-gradient(180deg,rgba(17,34,49,0.72)_0,rgba(15,42,57,0.76)_430px,rgba(12,24,35,0.94)_980px),radial-gradient(circle_at_18%_18%,rgba(103,232,249,0.22),transparent_34%),radial-gradient(circle_at_82%_4%,rgba(96,165,250,0.18),transparent_30%),linear-gradient(rgba(103,232,249,0.055)_1px,transparent_1px),linear-gradient(90deg,rgba(103,232,249,0.055)_1px,transparent_1px),url('https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=1800&q=80')] bg-[length:auto,auto,auto,48px_48px,48px_48px,cover] bg-fixed bg-top bg-no-repeat">
     <AppHeader />
     <HeroSearch v-model="searchText" :prompts="quickPrompts" @search="goToChat" />
-    <MarketBrief :summary="marketSummary" :stats="marketStats" />
+    <MarketBrief :summary="marketSummary" :stats="marketStats" :chart="taiexChart" />
     <SectorFlow :sectors="sectors" />
     <StockRadar
       :tabs="rankingTabs"
@@ -47,6 +47,22 @@ const marketStats = ref([
   { label: '下跌家數', value: '447', change: '42.2%', changeClass: 'down' },
   { label: '平盤家數', value: '78', change: '7.1%', changeClass: 'up' },
 ])
+
+const taiexChart = ref({
+  title: '加權指數',
+  current: '22,184.12',
+  change: '+0.00',
+  changePercent: '+0.00%',
+  previousClose: 22184.12,
+  tradeValue: '-',
+  points: [
+    { time: '09:00', value: 22184.12, volume: 0 },
+    { time: '10:00', value: 22184.12, volume: 0 },
+    { time: '11:00', value: 22184.12, volume: 0 },
+    { time: '12:00', value: 22184.12, volume: 0 },
+    { time: '13:00', value: 22184.12, volume: 0 },
+  ],
+})
 
 const sectors = ref([
   { name: '半導體', change: 0.8, volume: '+12%', hotStocks: ['2330', '3034'], note: '先進製程與設備鏈相對抗跌，權值股整理後仍是大盤關鍵。' },
@@ -127,6 +143,7 @@ async function fetchHomeData() {
     const data = await response.json()
     marketSummary.value = data.marketSummary ?? marketSummary.value
     marketStats.value = Array.isArray(data.marketStats) ? data.marketStats : marketStats.value
+    taiexChart.value = data.taiexChart ?? taiexChart.value
     sectors.value = Array.isArray(data.sectors) ? data.sectors : sectors.value
     rankingTabs.value = Array.isArray(data.rankingTabs) ? data.rankingTabs : rankingTabs.value
     rankings.value = data.rankings ?? rankings.value

@@ -1,7 +1,7 @@
 <template>
   <section class="mx-auto grid min-h-[390px] w-[min(1180px,calc(100%_-_32px))] grid-cols-[minmax(0,1fr)_minmax(360px,520px)] items-end gap-9 py-12 text-white max-lg:grid-cols-1 max-sm:min-h-0 max-sm:pt-7">
     <div>
-      <p class="m-0 text-[13px] font-extrabold uppercase text-cyan-300">今日市場雷達</p>
+      <p class="m-0 text-lg font-black uppercase text-cyan-300">今日市場雷達</p>
       <h1 class="my-4 max-w-[720px] text-[clamp(40px,5vw,68px)] font-black leading-[1.08]">
         開盤、資金、題材與風險，一次問 AI。
       </h1>

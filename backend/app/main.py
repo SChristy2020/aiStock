@@ -3,6 +3,7 @@ import time
 from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
+from datetime import datetime, timezone, timedelta
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,8 +25,11 @@ app.add_middleware(
 )
 
 TWSE_BASE_URL = "https://openapi.twse.com.tw/v1"
+TWSE_WEB_BASE_URL = "https://www.twse.com.tw/rwd/zh"
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=1d&interval=5m"
 CACHE_TTL_SECONDS = 300
 _home_cache: dict[str, Any] = {"expires_at": 0, "payload": None}
+TAIPEI_TZ = timezone(timedelta(hours=8))
 
 SECTOR_GROUPS = [
     {
@@ -122,10 +126,12 @@ def build_home_payload() -> dict[str, Any]:
     breadth_stats = build_breadth_stats(stocks)
     rankings = build_rankings(stocks, volume_rank)
     sectors = build_sectors(stocks)
+    taiex_chart = build_taiex_chart(index_stats)
 
     payload = {
         "marketSummary": build_market_summary(index_stats, breadth_stats, sectors),
         "marketStats": index_stats + breadth_stats,
+        "taiexChart": taiex_chart,
         "sectors": sectors,
         "rankingTabs": [
             {"key": "gainers", "label": "今日漲幅排行"},
@@ -166,6 +172,22 @@ def fetch_twse_json(path: str) -> list[dict[str, Any]]:
 
     data = json.loads(content)
     return data if isinstance(data, list) else []
+
+
+def fetch_json_url(url: str, referer: str | None = None) -> Any:
+    headers = {
+        "Accept": "application/json,text/plain,*/*",
+        "User-Agent": "Mozilla/5.0 aiStock/0.2",
+    }
+    if referer:
+        headers["Referer"] = referer
+    request = Request(url, headers=headers)
+    try:
+        with urlopen(request, timeout=12) as response:
+            content = response.read().decode("utf-8-sig")
+    except URLError as exc:
+        raise RuntimeError(f"JSON request failed: {url}") from exc
+    return json.loads(content)
 
 
 def normalize_stocks(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -270,6 +292,134 @@ def build_breadth_stats(stocks: list[dict[str, Any]]) -> list[dict[str, str]]:
             "changeClass": "up",
         },
     ]
+
+
+def build_taiex_chart(index_stats: list[dict[str, str]]) -> dict[str, Any]:
+    meta = {}
+    try:
+        yahoo_data = fetch_json_url(YAHOO_CHART_URL)
+        twse_volume_data = fetch_json_url(f"{TWSE_WEB_BASE_URL}/afterTrading/MI_5MINS?response=json")
+        meta = ((yahoo_data.get("chart", {}).get("result") or [{}])[0]).get("meta", {})
+        points = merge_taiex_chart_points(yahoo_data, twse_volume_data)
+    except Exception:
+        points = []
+
+    current_stat = index_stats[0] if index_stats else {}
+    current_value = parse_number(meta.get("regularMarketPrice")) or (points[-1]["value"] if points else None)
+    previous_close = parse_number(meta.get("chartPreviousClose")) or parse_number(meta.get("previousClose"))
+    if previous_close is None:
+        current_value = current_value or parse_number(current_stat.get("value"))
+        if points and current_value is not None:
+            change_percent = parse_number(str(current_stat.get("change", "")).replace("%", ""))
+            if change_percent is not None and change_percent != -100:
+                previous_close = current_value / (1 + change_percent / 100)
+
+    if not points:
+        points = fallback_taiex_points(current_value or 0)
+
+    first_value = previous_close or points[0]["value"]
+    change = (current_value - first_value) if current_value is not None else 0
+    change_percent = (change / first_value * 100) if first_value else 0
+    total_trade_value = latest_trade_value_100m()
+
+    return {
+        "title": "加權指數",
+        "current": format_number(current_value, 2),
+        "change": f"{change:+.2f}",
+        "changePercent": format_percent(change_percent),
+        "previousClose": round(first_value, 2),
+        "tradeValue": f"{total_trade_value:,.0f} 億" if total_trade_value else "-",
+        "points": points,
+        "source": "Yahoo Finance ^TWII + TWSE MI_5MINS",
+    }
+
+
+def merge_taiex_chart_points(yahoo_data: dict[str, Any], twse_volume_data: dict[str, Any]) -> list[dict[str, Any]]:
+    result = yahoo_data.get("chart", {}).get("result") or []
+    if not result:
+        return []
+
+    chart = result[0]
+    timestamps = chart.get("timestamp") or []
+    quote = (chart.get("indicators", {}).get("quote") or [{}])[0]
+    closes = quote.get("close") or []
+    volumes_by_time = build_intraday_volume_buckets(twse_volume_data)
+
+    points = []
+    for timestamp, close in zip(timestamps, closes):
+        if close is None:
+            continue
+        time_label = datetime.fromtimestamp(timestamp, TAIPEI_TZ).strftime("%H:%M")
+        if time_label < "09:00" or time_label > "13:35":
+            continue
+        points.append(
+            {
+                "time": time_label,
+                "value": round(float(close), 2),
+                "volume": volumes_by_time.get(time_label, 0),
+            }
+        )
+    return dedupe_chart_points(points)
+
+
+def build_intraday_volume_buckets(payload: dict[str, Any]) -> dict[str, int]:
+    rows = payload.get("data") if isinstance(payload, dict) else []
+    if not rows:
+        return {}
+
+    cumulative_by_bucket: dict[str, float] = {}
+    for row in rows:
+        if len(row) < 7:
+            continue
+        time_label = clean_text(row[0])[:5]
+        bucket = floor_time_to_5_minutes(time_label)
+        cumulative = parse_number(row[6])
+        if bucket and cumulative is not None:
+            cumulative_by_bucket[bucket] = cumulative
+
+    volumes: dict[str, int] = {}
+    previous = 0
+    for bucket in sorted(cumulative_by_bucket):
+        current = cumulative_by_bucket[bucket]
+        volumes[bucket] = max(int(current - previous), 0)
+        previous = current
+    return volumes
+
+
+def floor_time_to_5_minutes(time_label: str) -> str | None:
+    try:
+        hour, minute = [int(part) for part in time_label.split(":")]
+    except ValueError:
+        return None
+    minute = minute - (minute % 5)
+    return f"{hour:02d}:{minute:02d}"
+
+
+def dedupe_chart_points(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_time = {point["time"]: point for point in points}
+    return [by_time[key] for key in sorted(by_time)]
+
+
+def fallback_taiex_points(current_value: float) -> list[dict[str, Any]]:
+    if current_value <= 0:
+        current_value = 0
+    times = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30"]
+    return [
+        {"time": time_label, "value": round(current_value, 2), "volume": 0}
+        for time_label in times
+    ]
+
+
+def latest_trade_value_100m() -> float | None:
+    try:
+        payload = fetch_json_url(f"{TWSE_WEB_BASE_URL}/afterTrading/MI_5MINS?response=json")
+    except Exception:
+        return None
+    rows = payload.get("data") if isinstance(payload, dict) else []
+    if not rows:
+        return None
+    value_million = parse_number(rows[-1][7]) if len(rows[-1]) > 7 else None
+    return value_million / 100 if value_million is not None else None
 
 
 def build_rankings(stocks: list[dict[str, Any]], volume_rank: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
@@ -382,6 +532,16 @@ def fallback_home_payload(error: str) -> dict[str, Any]:
             {"label": "下跌家數", "value": "-", "change": "暫無", "changeClass": "down"},
             {"label": "平盤家數", "value": "-", "change": "暫無", "changeClass": "up"},
         ],
+        "taiexChart": {
+            "title": "加權指數",
+            "current": "-",
+            "change": "-",
+            "changePercent": "-",
+            "previousClose": 0,
+            "tradeValue": "-",
+            "points": fallback_taiex_points(0),
+            "source": "fallback",
+        },
         "sectors": [
             {"name": "半導體", "change": 0, "volume": "-", "hotStocks": ["2330", "2454"], "note": "等待 TWSE 行情資料更新。"},
             {"name": "AI 伺服器", "change": 0, "volume": "-", "hotStocks": ["2382", "6669"], "note": "等待 TWSE 行情資料更新。"},
