@@ -3,7 +3,7 @@
     <AppHeader />
     <HeroSearch v-model="searchText" :prompts="quickPrompts" @search="goToChat" />
     <MarketBrief :summary="marketSummary" :stats="marketStats" :chart="taiexChart" />
-    <SectorFlow :sectors="sectors" />
+    <SectorFlow :sectors="sectors" @select-sector="goToSector" />
     <StockRadar
       :tabs="rankingTabs"
       :selected-tab="selectedTab"
@@ -164,5 +164,8 @@ function askStock(stock) {
 
 function askTopic(topic) {
   goToChat(`請幫我分析近期 ${topic} 類股的投資機會與風險`)
+}
+function goToSector(sector) {
+  router.push({ name: 'sector-topic', params: { sectorName: sector.name } })
 }
 </script>

@@ -1,8 +1,8 @@
 <template>
   <section id="sectors" class="mx-auto w-[min(1180px,calc(100%_-_32px))] pt-14 text-slate-100">
-    <SectionHeader eyebrow="Sector Flow" title="類股行情" />
+    <SectionHeader eyebrow="Sector Flow" title="類股資金流向" />
     <div class="mb-4 flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-start">
-      <p class="m-0 text-sm text-slate-300">依今日漲幅排序，全部類股每頁顯示 9 個。</p>
+      <p class="m-0 text-sm text-slate-300">點選任一類股可進入主題頁，查看排行、成分股、題材與 AI 解讀。</p>
       <div class="flex items-center gap-2">
         <button
           class="min-h-10 rounded-lg border border-cyan-100/15 bg-white/8 px-4 font-bold text-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
@@ -33,11 +33,13 @@
           v-for="(page, pageIndex) in sectorPages"
           :key="pageIndex"
           class="grid min-w-full snap-start grid-cols-3 gap-3.5 max-lg:grid-cols-1"
-      >
-          <article
+        >
+          <button
             v-for="sector in page"
             :key="sector.name"
-            class="min-h-56 rounded-lg border border-cyan-100/15 bg-slate-950/75 p-5 shadow-xl shadow-black/20 backdrop-blur-xl"
+            class="min-h-56 rounded-lg border border-cyan-100/15 bg-slate-950/75 p-5 text-left shadow-xl shadow-black/20 backdrop-blur-xl transition hover:border-cyan-300/45 hover:bg-cyan-300/10"
+            type="button"
+            @click="$emit('select-sector', sector)"
           >
             <div class="flex justify-between gap-4">
               <h3 class="m-0 text-xl font-black">{{ sector.name }}</h3>
@@ -50,10 +52,10 @@
               <SectorSparkline :points="sector.trend" />
             </div>
             <div class="flex justify-between gap-3 text-sm text-slate-400">
-              <span>量能 {{ sector.volume }}</span>
-              <span>{{ sector.hotStocks.join(' / ') }}</span>
+              <span>資金 {{ sector.volume }}</span>
+              <span>{{ sector.hotStocks?.join(' / ') }}</span>
             </div>
-          </article>
+          </button>
         </div>
       </div>
     </div>
@@ -71,6 +73,8 @@ const props = defineProps({
     required: true,
   },
 })
+
+defineEmits(['select-sector'])
 
 const pageSize = 9
 const currentPage = ref(0)
@@ -112,6 +116,7 @@ function handleScroll() {
 }
 
 function formatPercent(value) {
-  return `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
+  const number = Number(value) || 0
+  return `${number >= 0 ? '+' : ''}${number.toFixed(1)}%`
 }
 </script>
