@@ -139,7 +139,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -152,10 +152,11 @@ const quickPrompts = [
   '請整理今天外資買超重點',
 ]
 
-const marketSummary =
+const marketSummary = ref(
   '今日台股開高走低，電子權值股壓回，但 AI 伺服器、散熱與重電族群仍見資金輪動，短線盤面偏向題材選股。'
+)
 
-const marketStats = [
+const marketStats = ref([
   { label: '加權指數', value: '22,184.12', change: '+0.42%', changeClass: 'up' },
   { label: '櫃買指數', value: '256.87', change: '+0.31%', changeClass: 'up' },
   { label: '成交量', value: '4,186 億', change: '+8.4%', changeClass: 'up' },
@@ -163,9 +164,9 @@ const marketStats = [
   { label: '外資買賣超', value: '+86 億', change: '連 2 買', changeClass: 'up' },
   { label: '台指期', value: '22,156', change: '-18 點', changeClass: 'down' },
   { label: '美元 / 台幣', value: '31.42', change: '+0.05', changeClass: 'down' },
-]
+])
 
-const sectors = [
+const sectors = ref([
   { name: '半導體', change: 0.8, volume: '+12%', hotStocks: ['2330', '3034'], note: '先進製程與設備鏈相對抗跌，權值股整理後仍是大盤關鍵。' },
   { name: '電子零組件', change: 1.3, volume: '+18%', hotStocks: ['2327', '2382'], note: 'PCB、連接器與機構件輪動，量能放大但需留意追價風險。' },
   { name: 'AI 伺服器', change: 2.1, volume: '+26%', hotStocks: ['6669', '3017'], note: '資金集中於散熱、PCB、機殼族群，短線動能偏強。' },
@@ -175,18 +176,18 @@ const sectors = [
   { name: '觀光', change: 0.4, volume: '+5%', hotStocks: ['2727', '5706'], note: '暑假消費預期升溫，飯店與餐飲股緩步回流。' },
   { name: '營建', change: -0.8, volume: '+2%', hotStocks: ['2542', '2515'], note: '政策與利率變數仍壓抑評價，短線承接力較弱。' },
   { name: '綠能', change: 1.0, volume: '+14%', hotStocks: ['1609', '6443'], note: '電力設備與儲能題材延續，留意量縮後的支撐。' },
-]
+])
 
-const rankingTabs = [
+const rankingTabs = ref([
   { key: 'gainers', label: '今日漲幅排行' },
   { key: 'losers', label: '今日跌幅排行' },
   { key: 'volume', label: '成交量排行' },
   { key: 'foreign', label: '外資買超排行' },
   { key: 'trust', label: '投信買超排行' },
   { key: 'aiHeat', label: 'AI 熱度排行' },
-]
+])
 
-const rankings = {
+const rankings = ref({
   gainers: [
     { symbol: '3017', name: '奇鋐', price: '688', change: '+6.7%', reason: '散熱需求升溫' },
     { symbol: '6669', name: '緯穎', price: '2,420', change: '+5.4%', reason: 'AI 伺服器訂單題材' },
@@ -217,9 +218,9 @@ const rankings = {
     { symbol: '6669', name: '緯穎', price: '2,420', change: '+5.4%', reason: 'AI 訂單關注升溫' },
     { symbol: '3017', name: '奇鋐', price: '688', change: '+6.7%', reason: '散熱題材熱度高' },
   ],
-}
+})
 
-const topics = [
+const topics = ref([
   'AI 伺服器',
   '台積電供應鏈',
   '散熱族群',
@@ -227,9 +228,31 @@ const topics = [
   '機器人概念股',
   '電力 / 重電',
   '半導體設備',
-]
+])
 
-const activeRanking = computed(() => rankings[selectedTab.value])
+const activeRanking = computed(() => rankings.value[selectedTab.value] ?? [])
+
+onMounted(() => {
+  fetchHomeData()
+})
+
+async function fetchHomeData() {
+  try {
+    const response = await fetch('/api/home')
+    if (!response.ok) {
+      throw new Error(`Home API failed with ${response.status}`)
+    }
+    const data = await response.json()
+    marketSummary.value = data.marketSummary ?? marketSummary.value
+    marketStats.value = Array.isArray(data.marketStats) ? data.marketStats : marketStats.value
+    sectors.value = Array.isArray(data.sectors) ? data.sectors : sectors.value
+    rankingTabs.value = Array.isArray(data.rankingTabs) ? data.rankingTabs : rankingTabs.value
+    rankings.value = data.rankings ?? rankings.value
+    topics.value = Array.isArray(data.topics) ? data.topics : topics.value
+  } catch (error) {
+    console.error('Failed to load home market data:', error)
+  }
+}
 
 function formatPercent(value) {
   return `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`
