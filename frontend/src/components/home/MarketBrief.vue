@@ -4,19 +4,21 @@
     <p class="mb-5 rounded-lg border border-amber-300/35 border-l-4 border-l-amber-400 bg-amber-300/10 px-5 py-4 text-lg leading-8 text-slate-100">
       {{ summary }}
     </p>
-    <TaiexTrendChart v-if="chart" class="mb-3" :chart="chart" />
-    <div class="grid grid-cols-6 gap-2.5 max-lg:grid-cols-2 max-sm:grid-cols-1">
-      <article
-        v-for="item in secondaryStats"
-        :key="item.label"
-        class="min-h-28 rounded-lg border border-cyan-100/15 bg-white/8 p-4"
-      >
-        <span class="text-base font-bold text-slate-300">{{ item.label }}</span>
-        <strong class="my-3 block text-[25px] font-black text-white">{{ item.value }}</strong>
-        <em class="not-italic font-extrabold" :class="changeClass(item.changeClass)">
-          {{ item.change }}
-        </em>
-      </article>
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(320px,420px)] gap-4 max-xl:grid-cols-1">
+      <TaiexTrendChart v-if="chart" :chart="chart" />
+      <div class="grid grid-cols-2 content-start gap-3 max-sm:grid-cols-1">
+        <article
+          v-for="item in secondaryStats"
+          :key="item.label"
+          class="min-h-32 rounded-lg border border-cyan-100/15 bg-white/8 p-4"
+        >
+          <span class="text-base font-bold text-slate-300">{{ item.label }}</span>
+          <strong class="my-3 block text-[25px] font-black text-white">{{ item.value }}</strong>
+          <em class="not-italic font-extrabold" :class="changeClass(item.changeClass)">
+            {{ item.change }}
+          </em>
+        </article>
+      </div>
     </div>
   </section>
 </template>

@@ -2,6 +2,7 @@ import json
 import time
 from typing import Any
 from urllib.error import URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 from datetime import datetime, timezone, timedelta
 
@@ -27,9 +28,58 @@ app.add_middleware(
 TWSE_BASE_URL = "https://openapi.twse.com.tw/v1"
 TWSE_WEB_BASE_URL = "https://www.twse.com.tw/rwd/zh"
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=1d&interval=5m"
+YAHOO_STOCK_CHART_URL_TEMPLATE = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}.TW?range=1d&interval=5m"
 CACHE_TTL_SECONDS = 300
 _home_cache: dict[str, Any] = {"expires_at": 0, "payload": None}
 TAIPEI_TZ = timezone(timedelta(hours=8))
+
+INDUSTRY_NAMES = {
+    "01": "水泥工業",
+    "02": "食品工業",
+    "03": "塑膠工業",
+    "04": "紡織纖維",
+    "05": "電機機械",
+    "06": "電器電纜",
+    "08": "玻璃陶瓷",
+    "09": "造紙工業",
+    "10": "鋼鐵工業",
+    "11": "橡膠工業",
+    "12": "汽車工業",
+    "14": "建材營造",
+    "15": "航運業",
+    "16": "觀光事業",
+    "17": "金融保險",
+    "18": "貿易百貨",
+    "20": "其他",
+    "21": "化學工業",
+    "22": "生技醫療",
+    "23": "油電燃氣",
+    "24": "半導體業",
+    "25": "電腦及週邊設備",
+    "26": "光電業",
+    "27": "通信網路業",
+    "28": "電子零組件業",
+    "29": "電子通路業",
+    "30": "資訊服務業",
+    "31": "其他電子業",
+    "35": "綠能環保",
+    "36": "數位雲端",
+    "37": "運動休閒",
+    "38": "居家生活",
+    "91": "存託憑證",
+}
+
+INDUSTRY_NOTES = {
+    "24": "半導體族群涵蓋晶圓代工、IC 設計與封測，是大盤電子權值核心。",
+    "25": "電腦及週邊設備受 AI PC、伺服器與品牌需求牽動，量能變化值得追蹤。",
+    "28": "電子零組件包含被動元件、PCB、連接器與電源鏈，常見題材輪動。",
+    "17": "金融保險偏防守，受利率、匯率、股債評價與殖利率題材影響。",
+    "15": "航運族群受運價、油價與全球景氣預期牽動，波動通常較大。",
+    "22": "生技醫療重視個股題材、法說進度與新藥授權，族群資金延續性需觀察。",
+    "14": "建材營造受政策、利率與推案進度影響，適合觀察低基期反彈。",
+    "35": "綠能環保涵蓋再生能源、儲能與循環經濟題材，留意政策與訂單進度。",
+    "36": "數位雲端受雲端服務、資安與 AI 應用需求影響，題材成長性較明顯。",
+}
 
 SECTOR_GROUPS = [
     {
@@ -77,9 +127,59 @@ SECTOR_GROUPS = [
         "symbols": ["1605", "1609", "1504", "1513", "6443", "6806"],
         "note": "電網、重電與儲能題材延續，留意量縮後的支撐位置。",
     },
+    {
+        "name": "面板",
+        "symbols": ["2409", "3481", "6116", "4935", "3514"],
+        "note": "面板族群受報價循環與庫存水位影響，常見低價股量能輪動。",
+    },
+    {
+        "name": "鋼鐵",
+        "symbols": ["2002", "2027", "2014", "2015", "2023"],
+        "note": "鋼鐵股受原物料、報價與中國需求牽動，適合觀察景氣循環變化。",
+    },
+    {
+        "name": "塑化",
+        "symbols": ["1301", "1303", "1326", "6505", "1314"],
+        "note": "塑化族群與油價、利差及終端需求連動，走勢多偏景氣循環。",
+    },
+    {
+        "name": "汽車",
+        "symbols": ["2201", "2204", "2206", "2227", "2231"],
+        "note": "汽車與零組件受新車銷售、電動車題材與匯率變化影響。",
+    },
+    {
+        "name": "食品",
+        "symbols": ["1216", "1229", "1231", "1201", "1210"],
+        "note": "食品股偏防守，常受原物料成本、通路與消費需求影響。",
+    },
+    {
+        "name": "水泥",
+        "symbols": ["1101", "1102", "1103", "1104"],
+        "note": "水泥族群受基建需求、能源成本與中國市場景氣牽動。",
+    },
+    {
+        "name": "紡織",
+        "symbols": ["1402", "1476", "1440", "1455", "1414"],
+        "note": "紡織股受品牌訂單、匯率與庫存循環影響，留意旺季拉貨動能。",
+    },
+    {
+        "name": "電機機械",
+        "symbols": ["1503", "1504", "1513", "1522", "1536"],
+        "note": "電機機械受自動化、電力設備與設備投資週期帶動。",
+    },
+    {
+        "name": "資訊服務",
+        "symbols": ["2427", "2453", "3029", "5203", "6112"],
+        "note": "資訊服務族群與雲端、資安、企業 IT 支出及 AI 應用需求相關。",
+    },
 ]
 
-AI_SYMBOLS = ["2330", "2317", "2382", "6669", "3017", "3324", "2356", "3231", "2308"]
+RANKING_LIMIT = 20
+AI_SYMBOLS = [
+    "2330", "2317", "2382", "6669", "3017", "3324", "2356", "3231", "2308", "2376",
+    "2377", "2383", "2449", "2454", "3035", "3037", "3045", "3231", "3443", "3653",
+    "3661", "3711", "5269", "6239", "6274", "6415", "6446", "6669", "6805", "8210",
+]
 
 
 class ChatRequest(BaseModel):
@@ -118,6 +218,7 @@ def build_home_payload() -> dict[str, Any]:
     indices = fetch_twse_json("/exchangeReport/MI_INDEX")
     stocks = normalize_stocks(fetch_twse_json("/exchangeReport/STOCK_DAY_ALL"))
     volume_rank = normalize_stocks(fetch_twse_json("/exchangeReport/MI_INDEX20"))
+    company_profiles = fetch_twse_json("/opendata/t187ap03_L")
 
     if not stocks:
         raise RuntimeError("TWSE stock payload is empty")
@@ -125,12 +226,13 @@ def build_home_payload() -> dict[str, Any]:
     index_stats = build_index_stats(indices)
     breadth_stats = build_breadth_stats(stocks)
     rankings = build_rankings(stocks, volume_rank)
-    sectors = build_sectors(stocks)
+    sectors = build_sectors(stocks, company_profiles)
     taiex_chart = build_taiex_chart(index_stats)
+    highlight_stats = build_highlight_stats(sectors)
 
     payload = {
         "marketSummary": build_market_summary(index_stats, breadth_stats, sectors),
-        "marketStats": index_stats + breadth_stats,
+        "marketStats": index_stats + breadth_stats + highlight_stats,
         "taiexChart": taiex_chart,
         "sectors": sectors,
         "rankingTabs": [
@@ -149,6 +251,7 @@ def build_home_payload() -> dict[str, Any]:
                 "/exchangeReport/MI_INDEX",
                 "/exchangeReport/STOCK_DAY_ALL",
                 "/exchangeReport/MI_INDEX20",
+                "/opendata/t187ap03_L",
             ],
             "cachedSeconds": CACHE_TTL_SECONDS,
         },
@@ -174,7 +277,7 @@ def fetch_twse_json(path: str) -> list[dict[str, Any]]:
     return data if isinstance(data, list) else []
 
 
-def fetch_json_url(url: str, referer: str | None = None) -> Any:
+def fetch_json_url(url: str, referer: str | None = None, timeout: int = 12) -> Any:
     headers = {
         "Accept": "application/json,text/plain,*/*",
         "User-Agent": "Mozilla/5.0 aiStock/0.2",
@@ -183,7 +286,7 @@ def fetch_json_url(url: str, referer: str | None = None) -> Any:
         headers["Referer"] = referer
     request = Request(url, headers=headers)
     try:
-        with urlopen(request, timeout=12) as response:
+        with urlopen(request, timeout=timeout) as response:
             content = response.read().decode("utf-8-sig")
     except URLError as exc:
         raise RuntimeError(f"JSON request failed: {url}") from exc
@@ -291,6 +394,20 @@ def build_breadth_stats(stocks: list[dict[str, Any]]) -> list[dict[str, str]]:
             "change": f"{flat_count / len(stocks) * 100:.1f}%",
             "changeClass": "up",
         },
+    ]
+
+
+def build_highlight_stats(sectors: list[dict[str, Any]]) -> list[dict[str, str]]:
+    if not sectors:
+        return []
+    strongest = sectors[0]
+    return [
+        {
+            "label": "波動最明顯",
+            "value": strongest["name"],
+            "change": format_percent(strongest["change"]),
+            "changeClass": "up" if strongest["change"] >= 0 else "down",
+        }
     ]
 
 
@@ -424,27 +541,35 @@ def latest_trade_value_100m() -> float | None:
 
 def build_rankings(stocks: list[dict[str, Any]], volume_rank: list[dict[str, Any]]) -> dict[str, list[dict[str, str]]]:
     by_symbol = {stock["symbol"]: stock for stock in stocks}
-    gainers = sorted(stocks, key=lambda stock: stock["changePercent"], reverse=True)[:5]
-    losers = sorted(stocks, key=lambda stock: stock["changePercent"])[:5]
-    volume = [by_symbol[item["symbol"]] for item in volume_rank if item["symbol"] in by_symbol][:5]
-    if len(volume) < 5:
-        volume = sorted(stocks, key=lambda stock: stock["volume"], reverse=True)[:5]
+    gainers = sorted(stocks, key=lambda stock: stock["changePercent"], reverse=True)[:RANKING_LIMIT]
+    losers = sorted(stocks, key=lambda stock: stock["changePercent"])[:RANKING_LIMIT]
+    volume = [by_symbol[item["symbol"]] for item in volume_rank if item["symbol"] in by_symbol][:RANKING_LIMIT]
+    if len(volume) < RANKING_LIMIT:
+        volume = sorted(stocks, key=lambda stock: stock["volume"], reverse=True)[:RANKING_LIMIT]
 
     strong_liquidity = sorted(
         [stock for stock in stocks if stock["changeAmount"] > 0],
         key=lambda stock: (stock["tradeValue"], stock["changePercent"]),
         reverse=True,
-    )[:5]
+    )[:RANKING_LIMIT]
     rebound = sorted(
         [stock for stock in stocks if stock["price"] < 80 and stock["changeAmount"] > 0],
         key=lambda stock: (stock["changePercent"], stock["volume"]),
         reverse=True,
-    )[:5]
+    )[:RANKING_LIMIT]
     ai_heat = sorted(
         [stock for stock in stocks if stock["symbol"] in AI_SYMBOLS],
         key=lambda stock: (stock["tradeValue"], stock["changePercent"]),
         reverse=True,
-    )[:5]
+    )[:RANKING_LIMIT]
+    if len(ai_heat) < RANKING_LIMIT:
+        existing_symbols = {stock["symbol"] for stock in ai_heat}
+        ai_heat.extend(
+            stock
+            for stock in sorted(stocks, key=lambda item: item["tradeValue"], reverse=True)
+            if stock["symbol"] not in existing_symbols
+        )
+        ai_heat = ai_heat[:RANKING_LIMIT]
 
     return {
         "gainers": [stock_card(stock, f"漲幅 {format_percent(stock['changePercent'])}，短線買盤偏強") for stock in gainers],
@@ -466,8 +591,13 @@ def stock_card(stock: dict[str, Any], reason: str) -> dict[str, str]:
     }
 
 
-def build_sectors(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def build_sectors(stocks: list[dict[str, Any]], company_profiles: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     by_symbol = {stock["symbol"]: stock for stock in stocks}
+    official_groups = build_official_industry_groups(company_profiles or [], by_symbol)
+    if official_groups:
+        return build_official_sectors(official_groups)
+
+    trend_cache: dict[str, list[dict[str, Any]]] = {}
     sectors = []
     for group in SECTOR_GROUPS:
         members = [by_symbol[symbol] for symbol in group["symbols"] if symbol in by_symbol]
@@ -478,6 +608,7 @@ def build_sectors(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         weighted_change = sum(member["changePercent"] * member["tradeValue"] for member in members)
         change = weighted_change / total_value if total_value else average(member["changePercent"] for member in members)
         hot_stocks = sorted(members, key=lambda stock: stock["tradeValue"], reverse=True)[:2]
+        trend = build_sector_trend(hot_stocks, trend_cache)
         sectors.append(
             {
                 "name": group["name"],
@@ -485,9 +616,125 @@ def build_sectors(stocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "volume": format_sector_volume(total_value),
                 "hotStocks": [stock["symbol"] for stock in hot_stocks],
                 "note": group["note"],
+                "trend": trend or fallback_sector_trend(change),
             }
         )
-    return sorted(sectors, key=lambda sector: abs(sector["change"]), reverse=True)
+    return sorted(sectors, key=lambda sector: sector["change"], reverse=True)
+
+
+def build_official_industry_groups(
+    company_profiles: list[dict[str, Any]],
+    by_symbol: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for profile in company_profiles:
+        symbol = clean_text(profile.get("公司代號"))
+        industry_code = clean_text(profile.get("產業別"))
+        stock = by_symbol.get(symbol)
+        if stock and industry_code:
+            groups.setdefault(industry_code, []).append(stock)
+
+    official_groups = []
+    for industry_code, members in groups.items():
+        if members:
+            official_groups.append(
+                {
+                    "code": industry_code,
+                    "name": INDUSTRY_NAMES.get(industry_code, f"產業 {industry_code}"),
+                    "members": members,
+                }
+            )
+    return official_groups
+
+
+def build_official_sectors(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    trend_cache: dict[str, list[dict[str, Any]]] = {}
+    sectors = []
+    for group in groups:
+        members = group["members"]
+        total_value = sum(member["tradeValue"] for member in members)
+        weighted_change = sum(member["changePercent"] * member["tradeValue"] for member in members)
+        change = weighted_change / total_value if total_value else average(member["changePercent"] for member in members)
+        hot_stocks = sorted(members, key=lambda stock: stock["tradeValue"], reverse=True)[:2]
+        trend = build_sector_trend(hot_stocks[:1], trend_cache)
+        sectors.append(
+            {
+                "name": group["name"],
+                "change": round(change, 2),
+                "volume": format_sector_volume(total_value),
+                "hotStocks": [stock["symbol"] for stock in hot_stocks],
+                "note": build_industry_note(group["code"], group["name"], len(members)),
+                "trend": trend or fallback_sector_trend(change),
+                "stockCount": len(members),
+            }
+        )
+    return sorted(sectors, key=lambda sector: sector["change"], reverse=True)
+
+
+def build_industry_note(industry_code: str, industry_name: str, stock_count: int) -> str:
+    if industry_code in INDUSTRY_NOTES:
+        return INDUSTRY_NOTES[industry_code]
+    return f"{industry_name}共有 {stock_count} 檔上市股票，依今日成交值加權計算族群漲跌。"
+
+
+def build_sector_trend(
+    hot_stocks: list[dict[str, Any]],
+    trend_cache: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    trend_by_time: dict[str, list[float]] = {}
+    for stock in hot_stocks:
+        symbol = stock["symbol"]
+        if symbol not in trend_cache:
+            trend_cache[symbol] = fetch_stock_intraday_trend(symbol)
+        for point in trend_cache[symbol]:
+            trend_by_time.setdefault(point["time"], []).append(point["value"])
+
+    return [
+        {"time": time_label, "value": round(average(values), 3)}
+        for time_label, values in sorted(trend_by_time.items())
+        if values
+    ]
+
+
+def fetch_stock_intraday_trend(symbol: str) -> list[dict[str, Any]]:
+    url = YAHOO_STOCK_CHART_URL_TEMPLATE.format(symbol=quote(symbol))
+    try:
+        payload = fetch_json_url(url, timeout=5)
+    except Exception:
+        return []
+
+    result = payload.get("chart", {}).get("result") or []
+    if not result:
+        return []
+
+    chart = result[0]
+    meta = chart.get("meta", {})
+    previous_close = parse_number(meta.get("chartPreviousClose")) or parse_number(meta.get("previousClose"))
+    timestamps = chart.get("timestamp") or []
+    quote_data = (chart.get("indicators", {}).get("quote") or [{}])[0]
+    closes = quote_data.get("close") or []
+
+    if not previous_close:
+        return []
+
+    points = []
+    for timestamp, close in zip(timestamps, closes):
+        if close is None:
+            continue
+        time_label = datetime.fromtimestamp(timestamp, TAIPEI_TZ).strftime("%H:%M")
+        if time_label < "09:00" or time_label > "13:35":
+            continue
+        change_percent = (float(close) - previous_close) / previous_close * 100
+        points.append({"time": time_label, "value": round(change_percent, 3)})
+    return dedupe_chart_points(points)
+
+
+def fallback_sector_trend(change: float) -> list[dict[str, Any]]:
+    times = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30"]
+    return [
+        {"time": time_label, "value": round(change * (index + 1) / len(times), 3)}
+        for index, time_label in enumerate(times)
+    ]
 
 
 def build_topics(sectors: list[dict[str, Any]]) -> list[str]:
@@ -508,7 +755,6 @@ def build_market_summary(
     main_index = index_stats[0] if index_stats else {"label": "加權指數", "value": "-", "change": "-"}
     up_item = next((item for item in breadth_stats if item["label"] == "上漲家數"), None)
     down_item = next((item for item in breadth_stats if item["label"] == "下跌家數"), None)
-    strongest = sectors[0] if sectors else {"name": "電子股", "change": 0}
     if up_item and down_item:
         market_tone = "偏多" if int(up_item["value"]) >= int(down_item["value"]) else "偏空"
         breadth_text = f"上市上漲 {up_item['value']} 家、下跌 {down_item['value']} 家，盤面{market_tone}"
@@ -516,8 +762,7 @@ def build_market_summary(
         breadth_text = "市場廣度資料整理中"
     return (
         f"{main_index['label']}收在 {main_index['value']}，單日變動 {main_index['change']}。"
-        f"{breadth_text}；類股中以{strongest['name']}波動最明顯，"
-        "建議搭配成交值與族群輪動觀察短線風險。"
+        f"{breadth_text}。"
     )
 
 
@@ -531,6 +776,7 @@ def fallback_home_payload(error: str) -> dict[str, Any]:
             {"label": "上漲家數", "value": "-", "change": "暫無", "changeClass": "up"},
             {"label": "下跌家數", "value": "-", "change": "暫無", "changeClass": "down"},
             {"label": "平盤家數", "value": "-", "change": "暫無", "changeClass": "up"},
+            {"label": "波動最明顯", "value": "-", "change": "暫無", "changeClass": "up"},
         ],
         "taiexChart": {
             "title": "加權指數",
