@@ -1,7 +1,7 @@
 <template>
   <main class="min-h-screen bg-[#f4f7fb] text-slate-950">
-    <div class="grid min-h-screen grid-cols-[300px_minmax(0,1fr)] max-xl:grid-cols-1">
-      <aside class="sticky top-0 h-screen border-r border-slate-200 bg-slate-950 text-white max-xl:relative max-xl:h-auto max-xl:border-b max-xl:border-r-0">
+    <div class="min-h-screen">
+      <aside class="fixed inset-y-0 left-0 z-40 w-[300px] border-r border-slate-200 bg-slate-950 text-white max-xl:relative max-xl:inset-auto max-xl:w-auto max-xl:border-b max-xl:border-r-0">
         <div class="flex h-full min-h-0 flex-col p-5 max-xl:h-auto">
           <RouterLink class="inline-flex items-center gap-3 text-white no-underline" to="/">
             <span class="grid size-10 place-items-center rounded-lg border border-cyan-300/30 bg-cyan-300/12 text-sm font-black text-cyan-200">AI</span>
@@ -54,7 +54,7 @@
         </div>
       </aside>
 
-      <section class="min-w-0">
+      <section class="min-w-0 xl:ml-[300px]">
         <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
           <div class="mx-auto grid w-[min(1500px,calc(100%_-_32px))] grid-cols-[minmax(260px,1fr)_auto] items-center gap-4 py-3 max-lg:grid-cols-1">
             <form class="relative" @submit.prevent="goToChat(searchText)">

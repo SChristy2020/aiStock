@@ -1,8 +1,9 @@
 <template>
   <main class="min-h-screen bg-[#081016] text-slate-100">
-    <AppHeader />
-    <section class="border-y border-cyan-100/10 bg-[linear-gradient(135deg,rgba(8,16,22,.98),rgba(15,34,47,.92)),url('https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=1800&q=80')] bg-cover bg-center">
-      <div class="mx-auto grid w-[min(1180px,calc(100%_-_32px))] grid-cols-[minmax(0,1fr)_320px] gap-8 py-10 max-lg:grid-cols-1">
+    <div class="min-h-screen">
+      <AppSidebar />
+      <section class="border-y border-cyan-100/10 bg-[linear-gradient(135deg,rgba(8,16,22,.98),rgba(15,34,47,.92)),url('https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=1800&q=80')] bg-cover bg-center px-4 xl:ml-[300px] xl:px-8">
+        <div class="mx-auto grid w-full max-w-[1180px] grid-cols-[minmax(0,1fr)_320px] gap-8 py-10 max-lg:grid-cols-1">
         <div>
           <p class="m-0 text-sm font-black uppercase tracking-[.2em] text-cyan-300">Sector & Topic</p>
           <h1 class="mb-4 mt-3 text-5xl font-black max-sm:text-4xl">類股 / 主題</h1>
@@ -22,10 +23,11 @@
           </select>
         </div>
       </div>
-    </section>
+      </section>
 
-    <div class="mx-auto w-[min(1180px,calc(100%_-_32px))] py-10">
-      <section class="mb-10">
+      <div class="min-w-0 px-4 py-10 xl:ml-[300px] xl:px-8">
+        <div class="mx-auto w-full max-w-[1180px]">
+        <section class="mb-10">
         <SectionHeader eyebrow="Sector Ranking" title="類股排行" />
         <div class="overflow-hidden rounded-lg border border-cyan-100/15 bg-slate-950/78">
           <div class="grid min-h-12 grid-cols-[64px_minmax(140px,1fr)_120px_120px_140px] items-center gap-3 border-b border-cyan-100/10 bg-slate-900/80 px-4 text-sm font-black text-slate-400 max-md:grid-cols-[52px_minmax(120px,1fr)_96px_96px]">
@@ -145,7 +147,9 @@
             </div>
           </div>
         </div>
-      </section>
+        </section>
+        </div>
+      </div>
     </div>
   </main>
 </template>
@@ -153,7 +157,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import AppHeader from '../components/home/AppHeader.vue'
+import AppSidebar from '../components/AppSidebar.vue'
 import SectionHeader from '../components/home/SectionHeader.vue'
 
 const props = defineProps({

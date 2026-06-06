@@ -1,125 +1,176 @@
 <template>
-  <main class="min-h-screen bg-[linear-gradient(180deg,#0b1720_0%,#0e1c25_48%,#081016_100%)] text-slate-100">
-    <AppHeader />
-
-    <section class="mx-auto grid w-[min(1180px,calc(100%_-_32px))] gap-6 pb-16 pt-6">
-      <div class="flex flex-wrap items-end justify-between gap-4">
+  <main class="min-h-screen bg-[#f4f7fb] text-slate-950">
+    <div class="min-h-screen">
+      <AppSidebar />
+      <section class="min-w-0 px-4 pb-14 pt-20 xl:ml-[300px] xl:px-8">
+        <div class="mx-auto grid w-full max-w-[1440px] gap-5">
+      <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <RouterLink class="text-sm font-bold text-cyan-200 no-underline hover:text-cyan-100" to="/">
-            返回首頁
+          <RouterLink class="text-sm font-black text-cyan-700 no-underline hover:text-cyan-900" to="/">
+            返回 Dashboard
           </RouterLink>
           <div class="mt-4 flex flex-wrap items-center gap-3">
-            <h1 class="m-0 text-4xl font-black tracking-normal text-white max-sm:text-3xl">
-              {{ detail.name || '股票詳情' }}
+            <h1 class="m-0 text-4xl font-black tracking-normal text-slate-950 max-sm:text-3xl">
+              {{ detail.name || props.symbol }}
             </h1>
-            <span class="rounded-md border border-cyan-100/20 bg-cyan-300/10 px-3 py-1 text-sm font-black text-cyan-100">
-              {{ symbol }}
-            </span>
-            <span class="rounded-md border border-slate-200/10 bg-white/6 px-3 py-1 text-sm font-bold text-slate-300">
-              {{ detail.marketStatus || '延遲行情' }}
-            </span>
+            <span class="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-black text-slate-700">{{ props.symbol }}</span>
+            <span class="rounded-md border border-cyan-200 bg-cyan-50 px-3 py-1 text-sm font-black text-cyan-800">{{ profile.industry || '產業資料待補' }}</span>
           </div>
+          <p class="m-0 mt-2 text-base font-semibold text-slate-600">{{ profile.companyName || detail.name || '公司資料載入中' }}</p>
         </div>
-        <div class="flex gap-2">
-          <button class="rounded-md border border-cyan-100/15 bg-cyan-300/12 px-4 py-2 font-black text-cyan-100 transition hover:bg-cyan-300/20" type="button" @click="reload">
-            重新整理
-          </button>
-          <button class="rounded-md border border-white/10 bg-white/8 px-4 py-2 font-black text-slate-100 transition hover:bg-white/12" type="button" @click="askAi">
-            問 AI
-          </button>
-        </div>
-      </div>
 
-      <div v-if="loading" class="rounded-lg border border-cyan-100/15 bg-slate-950/72 p-8 text-center font-bold text-slate-300">
+        <div class="flex flex-wrap gap-2">
+          <button class="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-black text-slate-700 transition hover:border-cyan-400 hover:bg-cyan-50" type="button" @click="addToWatchlist">
+            加入自選
+          </button>
+          <button class="h-10 rounded-lg bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-cyan-700" type="button" @click="askAi('analysis')">
+            AI 分析
+          </button>
+        </div>
+      </header>
+
+      <div v-if="loading" class="rounded-lg border border-slate-200 bg-white p-10 text-center font-bold text-slate-500 shadow-sm">
         載入股票資料中...
       </div>
 
-      <div v-else class="grid gap-6">
-        <section class="grid grid-cols-[1.1fr_0.9fr] gap-6 max-lg:grid-cols-1">
-          <div class="rounded-lg border border-cyan-100/15 bg-slate-950/74 p-5 shadow-2xl shadow-black/25">
+      <template v-else>
+        <section class="grid grid-cols-[minmax(0,1.25fr)_minmax(320px,.75fr)] gap-4 max-xl:grid-cols-1">
+          <article class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p class="m-0 text-sm font-bold uppercase text-slate-400">即時 / 延遲行情</p>
-                <div class="mt-2 flex flex-wrap items-baseline gap-3">
-                  <span class="text-5xl font-black tabular-nums text-white max-sm:text-4xl">{{ quote.price }}</span>
-                  <span class="text-xl font-black tabular-nums" :class="quote.changePercent?.startsWith('-') ? 'text-emerald-300' : 'text-red-300'">
-                    {{ quote.change }} / {{ quote.changePercent }}
+                <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">Investment Dashboard</p>
+                <div class="mt-4 flex flex-wrap items-end gap-3">
+                  <strong class="text-6xl font-black tabular-nums tracking-normal text-slate-950 max-sm:text-5xl">{{ quote.price || '-' }}</strong>
+                  <span class="pb-2 text-2xl font-black tabular-nums" :class="isDown ? 'text-emerald-600' : 'text-rose-600'">
+                    {{ quote.change || '-' }} / {{ quote.changePercent || '-' }}
                   </span>
                 </div>
               </div>
-              <div class="text-right text-sm font-semibold text-slate-400">
-                <p class="m-0">更新 {{ detail.updatedAt || '-' }}</p>
-                <p class="m-0 mt-1">{{ detail.source || 'TWSE / Yahoo Finance' }}</p>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm font-bold text-slate-500">
+                <span class="block">資料時間</span>
+                <strong class="mt-1 block text-slate-950">{{ detail.updatedAt || '-' }}</strong>
+                <span class="mt-1 block">{{ detail.source || 'TWSE + Yahoo Finance' }}</span>
               </div>
             </div>
-            <div class="mt-6 grid grid-cols-4 gap-3 max-sm:grid-cols-2">
-              <div v-for="item in quoteStats" :key="item.label" class="rounded-md border border-white/8 bg-white/6 p-3">
-                <p class="m-0 text-xs font-bold text-slate-400">{{ item.label }}</p>
-                <p class="m-0 mt-2 text-lg font-black tabular-nums text-slate-100">{{ item.value }}</p>
-              </div>
-            </div>
-          </div>
 
-          <div class="rounded-lg border border-cyan-100/15 bg-slate-950/74 p-5 shadow-2xl shadow-black/25">
-            <p class="m-0 text-sm font-bold uppercase text-slate-400">AI 股票分析</p>
-            <h2 class="m-0 mt-2 text-2xl font-black text-white">{{ detail.aiAnalysis?.rating || '觀察中' }}</h2>
-            <p class="mt-3 leading-7 text-slate-300">{{ detail.aiAnalysis?.summary }}</p>
-            <div class="mt-4 flex flex-wrap gap-2">
-              <span v-for="tag in detail.aiAnalysis?.tags || []" :key="tag" class="rounded-md border border-cyan-100/15 bg-cyan-300/10 px-3 py-1 text-sm font-bold text-cyan-100">
-                {{ tag }}
-              </span>
+            <div class="mt-6 grid grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1">
+              <MetricTile v-for="item in quoteTiles" :key="item.label" :label="item.label" :value="item.value" />
             </div>
-          </div>
-        </section>
+          </article>
 
-        <section class="rounded-lg border border-cyan-100/15 bg-slate-950/74 p-5 shadow-2xl shadow-black/25">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p class="m-0 text-sm font-bold uppercase text-slate-400">K 線圖</p>
-              <h2 class="m-0 mt-1 text-2xl font-black text-white">日 K 與成交量</h2>
-            </div>
-            <div class="flex rounded-lg border border-white/10 bg-white/6 p-1">
-              <button
-                v-for="range in ranges"
-                :key="range"
-                class="rounded-md px-3 py-1.5 text-sm font-black transition"
-                :class="selectedRange === range ? 'bg-cyan-300/20 text-cyan-100' : 'text-slate-400 hover:text-white'"
-                type="button"
-                @click="selectedRange = range"
-              >
-                {{ range }}
+          <article class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">AI Actions</p>
+            <h2 class="m-0 mt-2 text-2xl font-black text-slate-950">下一步操作</h2>
+            <div class="mt-4 grid gap-2">
+              <button v-for="action in aiActions" :key="action.key" class="min-h-12 rounded-lg border border-slate-200 bg-slate-50 px-3 text-left text-sm font-black text-slate-700 transition hover:border-cyan-300 hover:bg-cyan-50 hover:text-slate-950" type="button" @click="askAi(action.key)">
+                {{ action.label }}
               </button>
             </div>
+            <p class="m-0 mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-semibold leading-6 text-amber-900">
+              AI 分析會帶入目前股票、行情、基本資料與新聞摘要，並標示資料時間。
+            </p>
+          </article>
+        </section>
+
+        <section class="grid grid-cols-[minmax(0,1fr)_360px] gap-4 max-xl:grid-cols-1">
+          <article class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">Price Chart</p>
+                <h2 class="m-0 mt-2 text-2xl font-black text-slate-950">K 線與成交量</h2>
+              </div>
+              <div class="flex rounded-lg border border-slate-200 bg-slate-50 p-1">
+                <button
+                  v-for="range in ranges"
+                  :key="range"
+                  class="h-9 rounded-md px-3 text-sm font-black transition"
+                  :class="selectedRange === range ? 'bg-slate-950 text-white' : 'text-slate-500 hover:bg-white hover:text-slate-950'"
+                  type="button"
+                  @click="selectedRange = range"
+                >
+                  {{ range }}
+                </button>
+              </div>
+            </div>
+            <div ref="chartEl" class="h-[430px] w-full max-sm:h-[320px]" />
+          </article>
+
+          <aside class="grid content-start gap-4">
+            <article class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">Company Snapshot</p>
+              <h2 class="m-0 mt-2 text-2xl font-black text-slate-950">基本資料摘要</h2>
+              <div class="mt-4 grid gap-3">
+                <InfoRow v-for="item in profileTiles" :key="item.label" :label="item.label" :value="item.value" />
+              </div>
+            </article>
+
+            <article class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">AI Quick View</p>
+              <h2 class="m-0 mt-2 text-xl font-black text-slate-950">{{ detail.aiAnalysis?.rating || '觀察中' }}</h2>
+              <p class="m-0 mt-3 text-sm font-semibold leading-6 text-slate-600">{{ detail.aiAnalysis?.summary || '等待資料整理。' }}</p>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <span v-for="tag in detail.aiAnalysis?.tags || []" :key="tag" class="rounded-md border border-cyan-200 bg-cyan-50 px-2 py-1 text-xs font-black text-cyan-700">{{ tag }}</span>
+              </div>
+            </article>
+          </aside>
+        </section>
+
+        <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div class="flex gap-1 overflow-x-auto border-b border-slate-200 p-2" role="tablist" aria-label="股票詳情分頁">
+            <button
+              v-for="tab in tabs"
+              :key="tab.key"
+              class="h-10 flex-none rounded-md px-4 text-sm font-black transition"
+              :class="activeTab === tab.key ? 'bg-slate-950 text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-950'"
+              type="button"
+              @click="activeTab = tab.key"
+            >
+              {{ tab.label }}
+            </button>
           </div>
-          <div ref="chartEl" class="h-[420px] w-full max-sm:h-[340px]" />
-        </section>
 
-        <section class="grid grid-cols-3 gap-6 max-lg:grid-cols-1">
-          <InfoPanel title="基本面" :items="detail.fundamentals" />
-          <InfoPanel title="籌碼面" :items="detail.chips" />
-          <InfoPanel title="技術面" :items="detail.technicals" />
-        </section>
+          <div class="p-5">
+            <div v-if="activeTab === 'overview'" class="grid grid-cols-3 gap-4 max-lg:grid-cols-1">
+              <DataPanel title="財務摘要" :items="detail.fundamentals" />
+              <DataPanel title="籌碼摘要" :items="detail.chips" />
+              <DataPanel title="技術摘要" :items="detail.technicals" />
+            </div>
 
-        <section class="rounded-lg border border-cyan-100/15 bg-slate-950/74 p-5 shadow-2xl shadow-black/25">
-          <div class="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <p class="m-0 text-sm font-bold uppercase text-slate-400">News / Events</p>
-              <h2 class="m-0 mt-1 text-2xl font-black text-white">新聞 / 法說 / 財報摘要</h2>
+            <div v-else-if="activeTab === 'profile'" class="grid grid-cols-2 gap-3 max-lg:grid-cols-1">
+              <InfoRow v-for="item in fullProfileRows" :key="item.label" :label="item.label" :value="item.value" />
+            </div>
+
+            <DataPanel v-else-if="activeTab === 'financials'" title="財務" :items="detail.fundamentals" />
+            <DataPanel v-else-if="activeTab === 'chips'" title="籌碼" :items="detail.chips" />
+
+            <div v-else-if="activeTab === 'news'" class="grid gap-3">
+              <article v-for="item in detail.news || []" :key="item.title" class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div class="flex flex-wrap gap-2 text-xs font-black text-slate-500">
+                  <span>{{ item.type }}</span>
+                  <span>{{ item.date }}</span>
+                </div>
+                <h3 class="m-0 mt-2 text-lg font-black text-slate-950">{{ item.title }}</h3>
+                <p class="m-0 mt-2 text-sm font-semibold leading-6 text-slate-600">{{ item.summary }}</p>
+              </article>
+            </div>
+
+            <div v-else class="rounded-lg border border-cyan-200 bg-cyan-50 p-5">
+              <h3 class="m-0 text-2xl font-black text-slate-950">AI 分析入口</h3>
+              <p class="m-0 mt-3 max-w-3xl text-sm font-semibold leading-6 text-slate-700">
+                資料時間：{{ detail.updatedAt || '-' }}。以下操作會將目前股票上下文帶入 AI Chat。
+              </p>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <button v-for="action in aiActions" :key="`tab-${action.key}`" class="h-10 rounded-lg bg-slate-950 px-4 text-sm font-black text-white transition hover:bg-cyan-700" type="button" @click="askAi(action.key)">
+                  {{ action.label }}
+                </button>
+              </div>
             </div>
           </div>
-          <div class="grid gap-3">
-            <article v-for="item in detail.news || []" :key="item.title" class="rounded-md border border-white/8 bg-white/6 p-4">
-              <div class="flex flex-wrap items-center gap-2 text-xs font-black text-slate-400">
-                <span>{{ item.type }}</span>
-                <span>{{ item.date }}</span>
-              </div>
-              <h3 class="m-0 mt-2 text-lg font-black text-white">{{ item.title }}</h3>
-              <p class="m-0 mt-2 leading-7 text-slate-300">{{ item.summary }}</p>
-            </article>
-          </div>
         </section>
-      </div>
-    </section>
+      </template>
+        </div>
+      </section>
+    </div>
   </main>
 </template>
 
@@ -127,7 +178,7 @@
 import * as echarts from 'echarts'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import AppHeader from '../components/home/AppHeader.vue'
+import AppSidebar from '../components/AppSidebar.vue'
 
 const props = defineProps({
   symbol: {
@@ -137,37 +188,99 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const loading = ref(true)
+const detail = ref({})
+const activeTab = ref('overview')
+const selectedRange = ref('3M')
 const chartEl = ref(null)
 const chart = ref(null)
-const detail = ref({})
-const loading = ref(true)
-const selectedRange = ref('3M')
 const ranges = ['1M', '3M', '6M']
+const tabs = [
+  { key: 'overview', label: '概覽' },
+  { key: 'profile', label: '基本資料' },
+  { key: 'financials', label: '財務' },
+  { key: 'chips', label: '籌碼' },
+  { key: 'news', label: '新聞' },
+  { key: 'ai', label: 'AI 分析' },
+]
+const aiActions = [
+  { key: 'analysis', label: 'AI 分析這檔股票' },
+  { key: 'move', label: '解釋今天漲跌原因' },
+  { key: 'fundamental', label: '整理基本面重點' },
+]
 
-const symbol = computed(() => props.symbol)
 const quote = computed(() => detail.value.quote || {})
-const quoteStats = computed(() => [
+const profile = computed(() => detail.value.profile || {})
+const isDown = computed(() => String(quote.value.changePercent || quote.value.change || '').startsWith('-'))
+const quoteTiles = computed(() => [
   { label: '開盤', value: quote.value.open || '-' },
   { label: '最高', value: quote.value.high || '-' },
   { label: '最低', value: quote.value.low || '-' },
-  { label: '成交量', value: quote.value.volume || '-' },
   { label: '昨收', value: quote.value.previousClose || '-' },
-  { label: '成交值', value: quote.value.tradeValue || '-' },
+  { label: '成交量', value: quote.value.volume || '-' },
+  { label: '成交金額', value: quote.value.tradeValue || '-' },
   { label: '振幅', value: quote.value.amplitude || '-' },
-  { label: '市場', value: detail.value.market || 'TWSE' },
+  { label: '交易狀態', value: detail.value.marketStatus || '-' },
+])
+const profileTiles = computed(() => [
+  { label: '市場別', value: detail.value.market || 'TWSE' },
+  { label: '產業類別', value: profile.value.industry || '-' },
+  { label: '股本', value: profile.value.capital || '-' },
+  { label: '上市日期', value: profile.value.listedDate || '-' },
+])
+const fullProfileRows = computed(() => [
+  { label: '股票代號', value: props.symbol },
+  { label: '股票名稱', value: detail.value.name || '-' },
+  { label: '公司全名', value: profile.value.companyName || '-' },
+  { label: '市場別', value: detail.value.market || 'TWSE' },
+  { label: '產業類別', value: profile.value.industry || '-' },
+  { label: '主要業務', value: profile.value.business || '-' },
+  { label: '股本', value: profile.value.capital || '-' },
+  { label: '成立日期', value: profile.value.establishedDate || '-' },
+  { label: '上市日期', value: profile.value.listedDate || '-' },
+  { label: '董事長', value: profile.value.chairman || '-' },
+  { label: '總經理', value: profile.value.generalManager || '-' },
+  { label: '官方網站', value: profile.value.website || '-' },
+  { label: '公司地址', value: profile.value.address || '-' },
 ])
 
-const InfoPanel = defineComponent({
+const MetricTile = defineComponent({
+  props: {
+    label: { type: String, required: true },
+    value: { type: String, default: '-' },
+  },
+  setup(tileProps) {
+    return () => h('div', { class: 'rounded-lg border border-slate-200 bg-slate-50 p-4' }, [
+      h('span', { class: 'text-sm font-bold text-slate-500' }, tileProps.label),
+      h('strong', { class: 'mt-2 block text-xl font-black tabular-nums text-slate-950' }, tileProps.value),
+    ])
+  },
+})
+
+const InfoRow = defineComponent({
+  props: {
+    label: { type: String, required: true },
+    value: { type: String, default: '-' },
+  },
+  setup(rowProps) {
+    return () => h('div', { class: 'rounded-lg border border-slate-200 bg-slate-50 p-3' }, [
+      h('span', { class: 'block text-xs font-black uppercase tracking-[.08em] text-slate-500' }, rowProps.label),
+      h('strong', { class: 'mt-1 block break-words text-sm font-black leading-6 text-slate-950' }, rowProps.value || '-'),
+    ])
+  },
+})
+
+const DataPanel = defineComponent({
   props: {
     title: { type: String, required: true },
     items: { type: Array, default: () => [] },
   },
   setup(panelProps) {
-    return () => h('section', { class: 'rounded-lg border border-cyan-100/15 bg-slate-950/74 p-5 shadow-2xl shadow-black/25' }, [
-      h('h2', { class: 'm-0 text-2xl font-black text-white' }, panelProps.title),
-      h('div', { class: 'mt-4 grid gap-3' }, panelProps.items.map((item) => h('div', { class: 'flex items-start justify-between gap-4 rounded-md border border-white/8 bg-white/6 p-3' }, [
-        h('span', { class: 'text-sm font-bold text-slate-400' }, item.label),
-        h('span', { class: 'text-right font-black tabular-nums text-slate-100' }, item.value),
+    return () => h('section', { class: 'rounded-lg border border-slate-200 bg-slate-50 p-4' }, [
+      h('h3', { class: 'm-0 text-xl font-black text-slate-950' }, panelProps.title),
+      h('div', { class: 'mt-4 grid gap-2' }, (panelProps.items || []).map((item) => h('div', { class: 'flex items-start justify-between gap-4 border-b border-slate-200 pb-2 last:border-b-0 last:pb-0' }, [
+        h('span', { class: 'text-sm font-bold text-slate-500' }, item.label),
+        h('strong', { class: 'text-right text-sm font-black tabular-nums text-slate-950' }, item.value),
       ]))),
     ])
   },
@@ -190,9 +303,7 @@ async function loadDetail() {
   loading.value = true
   try {
     const response = await fetch(`/api/stocks/${encodeURIComponent(props.symbol)}`)
-    if (!response.ok) {
-      throw new Error(`Stock detail API failed with ${response.status}`)
-    }
+    if (!response.ok) throw new Error(`Stock detail API failed with ${response.status}`)
     detail.value = await response.json()
   } catch (error) {
     console.error('Failed to load stock detail:', error)
@@ -204,61 +315,49 @@ async function loadDetail() {
   }
 }
 
-function reload() {
-  loadDetail()
-}
-
-function askAi() {
-  router.push({
-    name: 'chat',
-    query: { q: `請幫我分析 ${props.symbol} ${detail.value.name || ''} 的行情、K 線、基本面、籌碼面、技術面與新聞` },
-  })
-}
-
 function renderChart() {
-  if (!chartEl.value || !detail.value.candles?.length) return
-  if (!chart.value) {
-    chart.value = echarts.init(chartEl.value)
-  }
+  if (!chartEl.value) return
+  if (!chart.value) chart.value = echarts.init(chartEl.value)
 
-  const candles = detail.value.candles.slice(-rangeLimit(selectedRange.value))
-  const dates = candles.map((item) => item.date)
-  const candleValues = candles.map((item) => [item.open, item.close, item.low, item.high])
-  const volumes = candles.map((item) => item.volume)
+  const candles = (detail.value.candles || []).slice(-rangeLimit(selectedRange.value))
+  if (!candles.length) {
+    chart.value.setOption({ title: { text: '暫無 K 線資料', left: 'center', top: 'center', textStyle: { color: '#64748b' } }, xAxis: { show: false }, yAxis: { show: false }, series: [] }, true)
+    return
+  }
 
   chart.value.setOption({
     backgroundColor: 'transparent',
     grid: [
-      { left: 42, right: 24, top: 20, height: '62%' },
-      { left: 42, right: 24, top: '76%', height: '16%' },
+      { left: 48, right: 20, top: 24, height: '62%' },
+      { left: 48, right: 20, top: '76%', height: '15%' },
     ],
     tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
     xAxis: [
-      { type: 'category', data: dates, boundaryGap: true, axisLine: { lineStyle: { color: '#334155' } }, axisLabel: { color: '#94a3b8' } },
-      { type: 'category', gridIndex: 1, data: dates, boundaryGap: true, axisLabel: { show: false }, axisLine: { lineStyle: { color: '#334155' } } },
+      { type: 'category', data: candles.map((item) => item.date), axisLine: { lineStyle: { color: '#cbd5e1' } }, axisLabel: { color: '#64748b' } },
+      { type: 'category', gridIndex: 1, data: candles.map((item) => item.date), axisLabel: { show: false }, axisLine: { lineStyle: { color: '#cbd5e1' } } },
     ],
     yAxis: [
-      { scale: true, splitLine: { lineStyle: { color: 'rgba(148,163,184,.14)' } }, axisLabel: { color: '#94a3b8' } },
-      { gridIndex: 1, splitLine: { show: false }, axisLabel: { color: '#94a3b8' } },
+      { scale: true, splitLine: { lineStyle: { color: '#e2e8f0' } }, axisLabel: { color: '#64748b' } },
+      { gridIndex: 1, splitLine: { show: false }, axisLabel: { color: '#64748b' } },
     ],
     dataZoom: [{ type: 'inside', xAxisIndex: [0, 1] }],
     series: [
       {
         name: '日 K',
         type: 'candlestick',
-        data: candleValues,
-        itemStyle: { color: '#f87171', color0: '#34d399', borderColor: '#f87171', borderColor0: '#34d399' },
+        data: candles.map((item) => [item.open, item.close, item.low, item.high]),
+        itemStyle: { color: '#e11d48', color0: '#059669', borderColor: '#e11d48', borderColor0: '#059669' },
       },
       {
         name: '成交量',
         type: 'bar',
         xAxisIndex: 1,
         yAxisIndex: 1,
-        data: volumes,
-        itemStyle: { color: 'rgba(103,232,249,.45)' },
+        data: candles.map((item) => item.volume),
+        itemStyle: { color: 'rgba(8,145,178,.35)' },
       },
     ],
-  })
+  }, true)
 }
 
 function resizeChart() {
@@ -269,19 +368,35 @@ function rangeLimit(range) {
   return range === '1M' ? 24 : range === '6M' ? 130 : 66
 }
 
-function fallbackDetail(stockSymbol) {
+function addToWatchlist() {
+  window.alert(`${props.symbol} 已加入自選清單`)
+}
+
+function askAi(kind) {
+  const prompts = {
+    analysis: `請根據 ${props.symbol} ${detail.value.name || ''} 的基本資料、今日行情、近期財報和新聞，整理這檔股票目前的投資觀察重點。`,
+    move: `請解釋 ${props.symbol} ${detail.value.name || ''} 今天漲跌的可能原因，並標示資料時間。`,
+    fundamental: `請整理 ${props.symbol} ${detail.value.name || ''} 的基本面重點，包含產業、股本、財務摘要與需要追蹤的風險。`,
+  }
+  router.push({ name: 'chat', query: { q: prompts[kind] || prompts.analysis } })
+}
+
+function fallbackDetail(symbol) {
   return {
-    symbol: stockSymbol,
-    name: stockSymbol,
+    symbol,
+    name: symbol,
     market: 'TWSE',
-    marketStatus: '延遲行情',
-    quote: { price: '-', change: '-', changePercent: '-', open: '-', high: '-', low: '-', volume: '-', previousClose: '-', tradeValue: '-', amplitude: '-' },
+    marketStatus: '無資料',
+    updatedAt: '-',
+    source: 'fallback',
+    quote: { price: '-', change: '-', changePercent: '-', open: '-', high: '-', low: '-', previousClose: '-', volume: '-', tradeValue: '-', amplitude: '-' },
+    profile: {},
     candles: [],
     fundamentals: [{ label: '資料狀態', value: '暫無資料' }],
     chips: [{ label: '資料狀態', value: '暫無資料' }],
     technicals: [{ label: '資料狀態', value: '暫無資料' }],
-    news: [{ type: '系統', date: '-', title: '資料讀取失敗', summary: '目前無法取得股票詳情資料，請稍後再試。' }],
-    aiAnalysis: { rating: '資料不足', summary: '目前缺少行情資料，暫不產生分析結論。', tags: ['觀察'] },
+    news: [],
+    aiAnalysis: { rating: '資料不足', summary: '目前無法取得股票資料。', tags: ['待更新'] },
   }
 }
 </script>
