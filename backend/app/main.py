@@ -1,10 +1,13 @@
+import csv
 import json
+import re
 import time
+from datetime import date, datetime, timedelta, timezone
+from io import StringIO
 from typing import Any
 from urllib.error import URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
-from datetime import datetime, timezone, timedelta
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,13 +29,24 @@ app.add_middleware(
 )
 
 TWSE_BASE_URL = "https://openapi.twse.com.tw/v1"
+TWSE_SITE_BASE_URL = "https://www.twse.com.tw"
 TWSE_WEB_BASE_URL = "https://www.twse.com.tw/rwd/zh"
+TPEX_OPENAPI_BASE_URL = "https://www.tpex.org.tw/openapi/v1"
+TPEX_WEB_BASE_URL = "https://www.tpex.org.tw/www/zh-tw"
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=1d&interval=5m"
 YAHOO_STOCK_CHART_URL_TEMPLATE = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}.TW?range=1d&interval=5m"
 CACHE_TTL_SECONDS = 300
 _home_cache: dict[str, Any] = {"expires_at": 0, "payload": None}
 _stock_detail_cache: dict[str, dict[str, Any]] = {}
 TAIPEI_TZ = timezone(timedelta(hours=8))
+TWSE_GROUP_INDEX_COLUMNS = {
+    "taiex": "\u767c\u884c\u91cf\u52a0\u6b0a\u80a1\u50f9\u6307\u6578",
+    "electronics": "\u96fb\u5b50\u985e\u6307\u6578",
+    "finance": "\u91d1\u878d\u4fdd\u96aa\u985e\u6307\u6578",
+    "semiconductor": "\u534a\u5c0e\u9ad4\u985e\u6307\u6578",
+}
+TPEX_INDEX_COLUMN = "\u6ac3\u8cb7\u6307\u6578"
+TPEX_TIME_COLUMN = "\u6642 \u9593"
 
 INDUSTRY_NAMES = {
     "01": "水泥工業",
@@ -200,7 +214,10 @@ def home_snapshot():
     try:
         payload = build_home_payload()
     except Exception as exc:
-        payload = fallback_home_payload(str(exc))
+        try:
+            payload = build_closed_market_home_payload(datetime.now(TAIPEI_TZ), str(exc))
+        except Exception:
+            payload = fallback_home_payload(str(exc))
 
     _home_cache["payload"] = payload
     _home_cache["expires_at"] = time.time() + CACHE_TTL_SECONDS
@@ -525,6 +542,10 @@ def fallback_stock_detail_payload(symbol: str, error: str) -> dict[str, Any]:
 
 
 def build_home_payload() -> dict[str, Any]:
+    now = datetime.now(TAIPEI_TZ)
+    if is_weekend(now):
+        return build_closed_market_home_payload(now)
+
     indices = fetch_twse_json("/exchangeReport/MI_INDEX")
     stocks = normalize_stocks(fetch_twse_json("/exchangeReport/STOCK_DAY_ALL"))
     volume_rank = normalize_stocks(fetch_twse_json("/exchangeReport/MI_INDEX20"))
@@ -537,13 +558,16 @@ def build_home_payload() -> dict[str, Any]:
     breadth_stats = build_breadth_stats(stocks)
     rankings = build_rankings(stocks, volume_rank)
     sectors = build_sectors(stocks, company_profiles)
-    taiex_chart = build_taiex_chart(index_stats)
+    group_index_points = safe_fetch_twse_group_index_points(now.date())
+    taiex_chart = build_taiex_chart(index_stats, group_index_points.get("taiex"))
+    index_charts = build_index_charts(indices, taiex_chart, None, group_index_points)
     highlight_stats = build_highlight_stats(sectors)
 
     payload = {
         "marketSummary": build_market_summary(index_stats, breadth_stats, sectors),
         "marketStats": index_stats + breadth_stats + highlight_stats,
         "taiexChart": taiex_chart,
+        "indexCharts": index_charts,
         "sectors": sectors,
         "rankingTabs": [
             {"key": "gainers", "label": "今日漲幅排行"},
@@ -567,6 +591,470 @@ def build_home_payload() -> dict[str, Any]:
         },
     }
     return payload
+
+
+def build_closed_market_home_payload(now: datetime, trigger_error: str | None = None) -> dict[str, Any]:
+    last_error = trigger_error
+    for trading_date in recent_trading_dates(previous_trading_date(now)):
+        try:
+            payload = fetch_after_trading_mi_index(trading_date)
+            indices = build_after_trading_index_rows(payload)
+            stock_rows = build_after_trading_stock_rows(payload)
+            stocks = normalize_stocks(stock_rows)
+            if not indices or not stocks:
+                raise RuntimeError(f"TWSE afterTrading payload is empty: {trading_date:%Y%m%d}")
+            break
+        except Exception as exc:
+            last_error = str(exc)
+    else:
+        raise RuntimeError(last_error or "TWSE afterTrading payload unavailable")
+
+    company_profiles = safe_fetch_company_profiles()
+    index_stats = build_index_stats(indices)
+    breadth_stats = build_breadth_stats(stocks)
+    rankings = build_rankings(stocks, [])
+    sectors = build_sectors(stocks, company_profiles)
+    highlight_stats = build_highlight_stats(sectors)
+    group_index_points = safe_fetch_twse_group_index_points(trading_date)
+    taiex_chart = build_closed_taiex_chart(indices, trading_date, breadth_stats, group_index_points.get("taiex"))
+    index_charts = build_index_charts(indices, taiex_chart, trading_date, group_index_points)
+
+    return {
+        "marketSummary": build_closed_market_summary(trading_date, index_stats, breadth_stats, sectors),
+        "marketStats": index_stats + breadth_stats + highlight_stats,
+        "taiexChart": taiex_chart,
+        "indexCharts": index_charts,
+        "sectors": sectors,
+        "rankingTabs": [
+            {"key": "gainers", "label": "上一交易日漲幅"},
+            {"key": "losers", "label": "上一交易日跌幅"},
+            {"key": "volume", "label": "收盤成交量"},
+            {"key": "foreign", "label": "資金焦點"},
+            {"key": "trust", "label": "低基期轉強"},
+            {"key": "aiHeat", "label": "AI 熱度排行"},
+        ],
+        "rankings": rankings,
+        "topics": build_topics(sectors),
+        "source": {
+            "name": "休市中",
+            "marketStatus": "closed",
+            "tradingDate": trading_date.isoformat(),
+            "endpoints": ["/afterTrading/MI_INDEX"],
+            "note": f"今日休市，顯示上一個交易日 {format_trading_date_zh(trading_date)} 收盤資料。",
+            "triggerError": trigger_error,
+            "cachedSeconds": CACHE_TTL_SECONDS,
+        },
+    }
+
+
+def is_weekend(value: datetime) -> bool:
+    return value.weekday() >= 5
+
+
+def previous_trading_date(value: datetime) -> date:
+    candidate = value.date() - timedelta(days=1)
+    while candidate.weekday() >= 5:
+        candidate -= timedelta(days=1)
+    return candidate
+
+
+def recent_trading_dates(start_date: date, limit: int = 10) -> list[date]:
+    dates = []
+    candidate = start_date
+    while len(dates) < limit:
+        if candidate.weekday() < 5:
+            dates.append(candidate)
+        candidate -= timedelta(days=1)
+    return dates
+
+
+def fetch_after_trading_mi_index(trading_date: date) -> dict[str, Any]:
+    date_text = trading_date.strftime("%Y%m%d")
+    return fetch_json_url(f"{TWSE_WEB_BASE_URL}/afterTrading/MI_INDEX?date={date_text}&type=ALL&response=json")
+
+
+def fetch_tpex_index_rows() -> list[dict[str, Any]]:
+    payload = fetch_json_url(f"{TPEX_OPENAPI_BASE_URL}/tpex_index")
+    return payload if isinstance(payload, list) else []
+
+
+def fetch_twse_group_index_rows(trading_date: date | None = None) -> list[dict[str, Any]]:
+    date_query = f"&date={trading_date:%Y%m%d}" if trading_date else ""
+    content = fetch_text_url(
+        f"{TWSE_SITE_BASE_URL}/exchangeReport/MI_5MINS_INDEX?response=csv{date_query}",
+        timeout=15,
+    )
+    reader = csv.reader(StringIO(content))
+    header: list[str] | None = None
+    rows: list[dict[str, Any]] = []
+    for values in reader:
+        cleaned_values = [clean_csv_cell(value) for value in values]
+        if not any(cleaned_values):
+            continue
+        if cleaned_values[0] == "\u6642\u9593":
+            header = cleaned_values
+            continue
+        if not header or not is_intraday_time(cleaned_values[0]):
+            continue
+        rows.append({field: cleaned_values[index] if index < len(cleaned_values) else "" for index, field in enumerate(header)})
+    return rows
+
+
+def fetch_tpex_intraday_index_rows(trading_date: date) -> list[dict[str, Any]]:
+    date_text = quote(f"{trading_date:%Y/%m/%d}", safe="")
+    payload = fetch_json_url(f"{TPEX_WEB_BASE_URL}/indexInfo/miIndex?date={date_text}&response=json", timeout=15)
+    tables = payload.get("tables") if isinstance(payload, dict) else []
+    table = tables[0] if tables else {}
+    fields = [clean_text(field) for field in table.get("fields", [])]
+    rows: list[dict[str, Any]] = []
+    for values in table.get("data", []):
+        if not isinstance(values, list):
+            continue
+        rows.append({field: values[index] if index < len(values) else "" for index, field in enumerate(fields)})
+    return rows
+
+
+def safe_fetch_twse_group_index_points(trading_date: date | None = None) -> dict[str, list[dict[str, Any]]]:
+    try:
+        rows = fetch_twse_group_index_rows(trading_date)
+    except Exception:
+        return {}
+    return {
+        key: build_sampled_intraday_points(rows, "\u6642\u9593", column_name)
+        for key, column_name in TWSE_GROUP_INDEX_COLUMNS.items()
+    }
+
+
+def safe_fetch_tpex_intraday_index_points(trading_date: date | None = None) -> list[dict[str, Any]]:
+    if not trading_date:
+        return []
+    try:
+        rows = fetch_tpex_intraday_index_rows(trading_date)
+    except Exception:
+        return []
+    return build_sampled_intraday_points(rows, TPEX_TIME_COLUMN, TPEX_INDEX_COLUMN)
+
+
+def build_sampled_intraday_points(
+    rows: list[dict[str, Any]],
+    time_field: str,
+    value_field: str,
+) -> list[dict[str, Any]]:
+    points = []
+    for row in rows:
+        time_label = clean_csv_cell(row.get(time_field))
+        if not is_sampled_intraday_time(time_label):
+            continue
+        value = parse_number(row.get(value_field))
+        if value is None:
+            continue
+        points.append(
+            {
+                "time": time_label[:5],
+                "value": round(value, 2),
+                "volume": 0,
+            }
+        )
+    return dedupe_chart_points(points)
+
+
+def is_intraday_time(value: Any) -> bool:
+    try:
+        hour, minute, second = [int(part) for part in clean_csv_cell(value).split(":")]
+    except ValueError:
+        return False
+    return 0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59
+
+
+def is_sampled_intraday_time(value: Any) -> bool:
+    try:
+        hour, minute, second = [int(part) for part in clean_csv_cell(value).split(":")]
+    except ValueError:
+        return False
+    return 9 <= hour <= 13 and second == 0 and minute % 5 == 0
+
+
+def clean_csv_cell(value: Any) -> str:
+    text = clean_text(value)
+    if text.startswith("="):
+        text = text[1:]
+    if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+        text = text[1:-1]
+    return text.strip()
+
+
+def build_after_trading_index_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    table = find_twse_table(payload, "價格指數(臺灣證券交易所)", ["指數", "收盤指數"])
+    rows = table_rows(table)
+    index_rows = []
+    for row in rows:
+        percent = signed_number(row.get("漲跌(+/-)"), row.get("漲跌百分比(%)"))
+        points = signed_number(row.get("漲跌(+/-)"), row.get("漲跌點數"))
+        index_rows.append(
+            {
+                "指數": clean_text(row.get("指數")),
+                "收盤指數": clean_text(row.get("收盤指數")),
+                "漲跌": sign_text(row.get("漲跌(+/-)")),
+                "漲跌點數": f"{points:+.2f}" if points is not None else "-",
+                "漲跌百分比": f"{percent:+.2f}" if percent is not None else "-",
+            }
+        )
+    return index_rows
+
+
+def build_after_trading_stock_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    table = find_twse_table(payload, "每日收盤行情", ["證券代號", "收盤價", "漲跌價差"])
+    rows = table_rows(table)
+    stock_rows = []
+    for row in rows:
+        change = signed_number(row.get("漲跌(+/-)"), row.get("漲跌價差"))
+        stock_rows.append(
+            {
+                "Code": clean_text(row.get("證券代號")),
+                "Name": clean_text(row.get("證券名稱")),
+                "ClosingPrice": clean_text(row.get("收盤價")),
+                "Change": f"{change:+.2f}" if change is not None else "-",
+                "TradeVolume": clean_text(row.get("成交股數")),
+                "TradeValue": clean_text(row.get("成交金額")),
+                "Transaction": clean_text(row.get("成交筆數")),
+            }
+        )
+    return stock_rows
+
+
+def find_twse_table(payload: dict[str, Any], title_keyword: str, required_fields: list[str]) -> dict[str, Any]:
+    for table in payload.get("tables", []):
+        title = clean_text(table.get("title"))
+        fields = [clean_text(field) for field in table.get("fields", [])]
+        if title_keyword in title and all(field in fields for field in required_fields):
+            return table
+    raise RuntimeError(f"TWSE afterTrading table not found: {title_keyword}")
+
+
+def table_rows(table: dict[str, Any]) -> list[dict[str, Any]]:
+    fields = [clean_text(field) for field in table.get("fields", [])]
+    rows = []
+    for values in table.get("data", []):
+        if not isinstance(values, list):
+            continue
+        rows.append({field: values[index] if index < len(values) else "" for index, field in enumerate(fields)})
+    return rows
+
+
+def signed_number(sign_value: Any, number_value: Any) -> float | None:
+    number = parse_number(number_value)
+    if number is None:
+        return None
+    sign = sign_text(sign_value)
+    if sign == "-":
+        return -abs(number)
+    if sign == "+":
+        return abs(number)
+    return number
+
+
+def sign_text(value: Any) -> str:
+    text = strip_tags(value)
+    if "-" in text or "－" in text:
+        return "-"
+    if "+" in text or "＋" in text:
+        return "+"
+    return text
+
+
+def strip_tags(value: Any) -> str:
+    return re.sub(r"<[^>]*>", "", clean_text(value)).strip()
+
+
+def safe_fetch_company_profiles() -> list[dict[str, Any]]:
+    try:
+        return fetch_twse_json("/opendata/t187ap03_L")
+    except Exception:
+        return []
+
+
+def build_index_charts(
+    index_rows: list[dict[str, Any]],
+    taiex_chart: dict[str, Any],
+    trading_date: date | None = None,
+    group_index_points: dict[str, list[dict[str, Any]]] | None = None,
+) -> list[dict[str, Any]]:
+    points_by_key = group_index_points or {}
+    charts = [
+        with_chart_key(taiex_chart, "taiex"),
+        safe_build_tpex_index_chart(trading_date, safe_fetch_tpex_intraday_index_points(trading_date)),
+        build_twse_index_chart(index_rows, "金融保險類指數", "金融保險指數", "finance", points_by_key.get("finance")),
+        build_twse_index_chart(index_rows, "電子工業類指數", "電子類股指數", "electronics", points_by_key.get("electronics")),
+        build_twse_index_chart(index_rows, "半導體類指數", "半導體指數", "semiconductor", points_by_key.get("semiconductor")),
+    ]
+    return [chart for chart in charts if chart]
+
+
+def with_chart_key(chart: dict[str, Any], key: str) -> dict[str, Any]:
+    return {**chart, "key": key}
+
+
+def build_twse_index_chart(
+    index_rows: list[dict[str, Any]],
+    source_name: str,
+    title: str,
+    key: str,
+    points: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    row = find_index_row(index_rows, source_name)
+    if not row:
+        return None
+
+    current_value = parse_number(row.get("收盤指數"))
+    percent = parse_index_percent(row)
+    change = parse_index_point_change(row, current_value, percent)
+    previous_close = (current_value - change) if current_value is not None else 0
+
+    return {
+        "key": key,
+        "title": title,
+        "current": format_number(current_value, 2),
+        "change": f"{change:+.2f}",
+        "changePercent": format_percent(percent),
+        "previousClose": round(previous_close, 2) if previous_close else 0,
+        "tradeValue": "TWSE",
+        "points": points or build_close_move_points(previous_close, current_value),
+        "source": f"TWSE index {source_name}",
+    }
+
+
+def parse_index_percent(row: dict[str, Any]) -> float:
+    percent = parse_number(row.get("漲跌百分比")) or parse_number(row.get("漲跌百分比(%)")) or 0
+    sign = sign_text(row.get("漲跌"))
+    if sign == "-":
+        return -abs(percent)
+    if sign == "+":
+        return abs(percent)
+    return percent
+
+
+def parse_index_point_change(row: dict[str, Any], current_value: float | None, percent: float) -> float:
+    point_change = parse_number(row.get("漲跌點數"))
+    if point_change is not None:
+        sign = sign_text(row.get("漲跌"))
+        if sign == "-":
+            return -abs(point_change)
+        if sign == "+":
+            return abs(point_change)
+        return point_change
+    if current_value is None or percent == -100:
+        return 0
+    previous_close = current_value / (1 + percent / 100) if percent else current_value
+    return current_value - previous_close
+
+
+def safe_build_tpex_index_chart(
+    trading_date: date | None = None,
+    intraday_points: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    try:
+        rows = fetch_tpex_index_rows()
+        return build_tpex_index_chart(rows, trading_date, intraday_points)
+    except Exception:
+        return None
+
+
+def build_tpex_index_chart(
+    rows: list[dict[str, Any]],
+    trading_date: date | None = None,
+    intraday_points: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
+    if not rows:
+        return None
+
+    target = trading_date.strftime("%Y%m%d") if trading_date else ""
+    row = next((item for item in rows if clean_text(item.get("Date")) == target), None) if target else None
+    row = row or rows[-1]
+    current_value = parse_number(row.get("Close"))
+    change = parse_number(row.get("Change")) or 0
+    previous_close = (current_value - change) if current_value is not None else 0
+    percent = (change / previous_close * 100) if previous_close else 0
+
+    return {
+        "key": "tpex",
+        "title": "上櫃指數",
+        "current": format_number(current_value, 2),
+        "change": f"{change:+.2f}",
+        "changePercent": format_percent(percent),
+        "previousClose": round(previous_close, 2) if previous_close else 0,
+        "tradeValue": format_tpex_date(row.get("Date")),
+        "points": intraday_points or build_tpex_index_points(rows, row),
+        "source": "TPEx indexInfo/miIndex + OpenAPI /tpex_index",
+    }
+
+
+def build_tpex_index_points(rows: list[dict[str, Any]], current_row: dict[str, Any]) -> list[dict[str, Any]]:
+    current_date = clean_text(current_row.get("Date"))
+    current_index = next((index for index, row in enumerate(rows) if clean_text(row.get("Date")) == current_date), len(rows) - 1)
+    sample = rows[max(0, current_index - 4): current_index + 1]
+    points = [
+        {
+            "time": format_tpex_short_date(row.get("Date")),
+            "value": parse_number(row.get("Close")) or 0,
+            "volume": 0,
+        }
+        for row in sample
+    ]
+    return points or fallback_taiex_points(parse_number(current_row.get("Close")) or 0)
+
+
+def format_tpex_date(value: Any) -> str:
+    text = clean_text(value)
+    if len(text) != 8:
+        return "TPEx"
+    return f"{text[:4]}-{text[4:6]}-{text[6:]}"
+
+
+def format_tpex_short_date(value: Any) -> str:
+    text = clean_text(value)
+    if len(text) != 8:
+        return text or "-"
+    return f"{text[4:6]}/{text[6:]}"
+
+
+def build_closed_taiex_chart(
+    index_rows: list[dict[str, Any]],
+    trading_date: date,
+    breadth_stats: list[dict[str, str]],
+    points: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    row = find_index_row(index_rows, "發行量加權股價指數") or {}
+    current_value = parse_number(row.get("收盤指數"))
+    change = parse_number(row.get("漲跌點數")) or 0
+    change_percent = parse_number(row.get("漲跌百分比")) or 0
+    previous_close = (current_value - change) if current_value is not None else 0
+    trade_value_item = next((item for item in breadth_stats if item["label"] == "上市成交值"), None)
+
+    return {
+        "title": "加權指數",
+        "current": format_number(current_value, 2),
+        "change": f"{change:+.2f}",
+        "changePercent": format_percent(change_percent),
+        "previousClose": round(previous_close, 2) if previous_close else 0,
+        "tradeValue": trade_value_item["value"] if trade_value_item else "-",
+        "points": points or build_close_move_points(previous_close, current_value),
+        "source": f"TWSE afterTrading MI_INDEX {trading_date:%Y-%m-%d}",
+    }
+
+
+def build_closed_market_summary(
+    trading_date: date,
+    index_stats: list[dict[str, str]],
+    breadth_stats: list[dict[str, str]],
+    sectors: list[dict[str, Any]],
+) -> str:
+    base_summary = build_market_summary(index_stats, breadth_stats, sectors)
+    return f"今日休市中，儀表板顯示上一個交易日（{format_trading_date_zh(trading_date)}）收盤資料。{base_summary}"
+
+
+def format_trading_date_zh(value: date) -> str:
+    weekday_names = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+    return f"{value:%Y-%m-%d} {weekday_names[value.weekday()]}"
 
 
 def fetch_twse_json(path: str) -> list[dict[str, Any]]:
@@ -601,6 +1089,25 @@ def fetch_json_url(url: str, referer: str | None = None, timeout: int = 12) -> A
     except URLError as exc:
         raise RuntimeError(f"JSON request failed: {url}") from exc
     return json.loads(content)
+
+
+def fetch_text_url(url: str, referer: str | None = None, timeout: int = 12) -> str:
+    headers = {
+        "Accept": "text/csv,text/plain,*/*",
+        "User-Agent": "Mozilla/5.0 aiStock/0.2",
+    }
+    if referer:
+        headers["Referer"] = referer
+    request = Request(url, headers=headers)
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            content = response.read()
+    except URLError as exc:
+        raise RuntimeError(f"Text request failed: {url}") from exc
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return content.decode("cp950")
 
 
 def normalize_stocks(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -721,15 +1228,20 @@ def build_highlight_stats(sectors: list[dict[str, Any]]) -> list[dict[str, str]]
     ]
 
 
-def build_taiex_chart(index_stats: list[dict[str, str]]) -> dict[str, Any]:
+def build_taiex_chart(
+    index_stats: list[dict[str, str]],
+    official_points: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     meta = {}
+    points = official_points or []
     try:
         yahoo_data = fetch_json_url(YAHOO_CHART_URL)
         twse_volume_data = fetch_json_url(f"{TWSE_WEB_BASE_URL}/afterTrading/MI_5MINS?response=json")
         meta = ((yahoo_data.get("chart", {}).get("result") or [{}])[0]).get("meta", {})
-        points = merge_taiex_chart_points(yahoo_data, twse_volume_data)
+        if not points:
+            points = merge_taiex_chart_points(yahoo_data, twse_volume_data)
     except Exception:
-        points = []
+        pass
 
     current_stat = index_stats[0] if index_stats else {}
     current_value = parse_number(meta.get("regularMarketPrice")) or (points[-1]["value"] if points else None)
@@ -835,6 +1347,15 @@ def fallback_taiex_points(current_value: float) -> list[dict[str, Any]]:
         {"time": time_label, "value": round(current_value, 2), "volume": 0}
         for time_label in times
     ]
+
+
+def build_close_move_points(previous_close: float | None, current_value: float | None) -> list[dict[str, Any]]:
+    if previous_close and current_value is not None:
+        return [
+            {"time": "\u524d\u6536", "value": round(previous_close, 2), "volume": 0},
+            {"time": "\u6536\u76e4", "value": round(current_value, 2), "volume": 0},
+        ]
+    return fallback_taiex_points(current_value or 0)
 
 
 def latest_trade_value_100m() -> float | None:
@@ -1098,6 +1619,63 @@ def fallback_home_payload(error: str) -> dict[str, Any]:
             "points": fallback_taiex_points(0),
             "source": "fallback",
         },
+        "indexCharts": [
+            {
+                "key": "taiex",
+                "title": "加權指數",
+                "current": "-",
+                "change": "-",
+                "changePercent": "-",
+                "previousClose": 0,
+                "tradeValue": "-",
+                "points": fallback_taiex_points(0),
+                "source": "fallback",
+            },
+            {
+                "key": "tpex",
+                "title": "上櫃指數",
+                "current": "-",
+                "change": "-",
+                "changePercent": "-",
+                "previousClose": 0,
+                "tradeValue": "-",
+                "points": fallback_taiex_points(0),
+                "source": "fallback",
+            },
+            {
+                "key": "electronics",
+                "title": "電子類股指數",
+                "current": "-",
+                "change": "-",
+                "changePercent": "-",
+                "previousClose": 0,
+                "tradeValue": "-",
+                "points": fallback_taiex_points(0),
+                "source": "fallback",
+            },
+            {
+                "key": "finance",
+                "title": "金融保險指數",
+                "current": "-",
+                "change": "-",
+                "changePercent": "-",
+                "previousClose": 0,
+                "tradeValue": "-",
+                "points": fallback_taiex_points(0),
+                "source": "fallback",
+            },
+            {
+                "key": "semiconductor",
+                "title": "半導體指數",
+                "current": "-",
+                "change": "-",
+                "changePercent": "-",
+                "previousClose": 0,
+                "tradeValue": "-",
+                "points": fallback_taiex_points(0),
+                "source": "fallback",
+            },
+        ],
         "sectors": [
             {"name": "半導體", "change": 0, "volume": "-", "hotStocks": ["2330", "2454"], "note": "等待 TWSE 行情資料更新。"},
             {"name": "AI 伺服器", "change": 0, "volume": "-", "hotStocks": ["2382", "6669"], "note": "等待 TWSE 行情資料更新。"},

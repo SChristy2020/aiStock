@@ -4,9 +4,9 @@
       <span class="grid size-10 place-items-center rounded-lg border border-cyan-200/30 bg-cyan-300/10 text-cyan-300 shadow-[inset_0_0_18px_rgba(103,232,249,0.12)]">
         AI
       </span>
-      <span>AI 股票雷達</span>
+      <span>AI 台股助理</span>
     </RouterLink>
-    <nav class="flex gap-2 text-[15px] max-sm:w-full max-sm:overflow-x-auto" aria-label="主要導覽">
+    <nav class="flex gap-2 text-[15px] max-sm:w-full max-sm:overflow-x-auto" aria-label="主選單">
       <RouterLink
         v-for="item in navItems"
         :key="item.to"
@@ -21,11 +21,12 @@
 
 <script setup>
 const navItems = [
-  { to: '/#market', label: '大盤' },
-  { to: '/#sectors', label: '類股' },
-  { to: '/sectors', label: '主題頁' },
-  { to: '/#rankings', label: '排行' },
-  { to: '/#topics', label: '題材' },
+  { to: '/#market', label: '市場總覽' },
+  { to: '/chat', label: 'AI 對話' },
+  { to: '/#sectors', label: '類股熱區' },
+  { to: '/sectors', label: '題材排行' },
+  { to: '/#rankings', label: '排行榜' },
+  { to: '/#topics', label: '熱門題材' },
   { to: '/stocks/2330', label: '股票詳情' },
 ]
 </script>
