@@ -20,8 +20,8 @@
       </div>
     </header>
 
-    <div class="grid min-h-screen grid-cols-[240px_248px_minmax(0,1fr)_304px] bg-slate-100 2xl:grid-cols-[280px_276px_minmax(0,1fr)_330px] max-xl:grid-cols-[268px_minmax(0,1fr)] max-lg:grid-cols-1 xl:min-h-screen">
-      <aside class="sticky top-0 h-screen border-r border-slate-800 bg-slate-950 text-white max-xl:hidden" aria-label="全站導覽">
+    <div class="grid h-[calc(100vh-65px)] overflow-hidden bg-slate-100 grid-cols-[240px_248px_minmax(0,1fr)_304px] 2xl:grid-cols-[280px_276px_minmax(0,1fr)_330px] max-xl:grid-cols-[268px_minmax(0,1fr)] max-lg:grid-cols-1 xl:h-screen">
+      <aside class="h-screen border-r border-slate-800 bg-slate-950 text-white max-xl:hidden" aria-label="全站導覽">
         <div class="flex h-full min-h-0 flex-col p-5">
           <RouterLink class="inline-flex items-center gap-3 text-white no-underline" to="/">
             <span class="grid size-10 place-items-center rounded-lg border border-cyan-300/30 bg-cyan-300/12 text-sm font-black text-cyan-200">AI</span>
@@ -67,7 +67,7 @@
         </div>
       </aside>
 
-      <aside class="sticky top-0 h-screen overflow-hidden border-r border-slate-200 bg-white max-lg:hidden" aria-label="AI Chat 輔助面板">
+      <aside class="h-[calc(100vh-65px)] overflow-hidden border-r border-slate-200 bg-white max-lg:hidden xl:h-screen" aria-label="AI Chat 輔助面板">
         <div class="flex h-full min-h-0 flex-col">
           <div class="border-b border-slate-200 p-4">
             <button class="h-11 w-full rounded-lg bg-slate-950 text-sm font-black text-white transition hover:bg-slate-800" type="button" @click="startNewChat">
@@ -149,8 +149,8 @@
         </div>
       </aside>
 
-      <section class="flex min-h-screen min-w-0 flex-col bg-[#f4f7fb] max-lg:min-h-[calc(100vh-64px)]">
-        <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-5 py-4 backdrop-blur max-xl:top-[65px] max-sm:px-4">
+      <section class="flex h-[calc(100vh-65px)] min-h-0 min-w-0 flex-col overflow-hidden bg-[#f4f7fb] xl:h-screen">
+        <header class="z-20 shrink-0 border-b border-slate-200 bg-white/95 px-5 py-4 backdrop-blur max-sm:px-4">
           <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 max-lg:grid-cols-1">
             <div class="min-w-0">
               <p class="m-0 text-xs font-black uppercase tracking-[.18em] text-cyan-700">AI Chat Workspace</p>
@@ -273,7 +273,7 @@
           </article>
         </div>
 
-        <form class="border-t border-slate-200 bg-white p-4" @submit.prevent="askInActiveSession()">
+        <form class="sticky bottom-0 z-20 shrink-0 border-t border-slate-200 bg-white p-4 shadow-[0_-10px_24px_rgba(15,23,42,0.06)]" @submit.prevent="askInActiveSession()">
           <div class="grid grid-cols-[minmax(0,1fr)_96px] gap-3 max-sm:grid-cols-1">
             <label class="sr-only" for="chat-input">輸入追問</label>
             <input
@@ -290,7 +290,7 @@
         </form>
       </section>
 
-      <aside class="sticky top-0 h-screen overflow-y-auto border-l border-slate-200 bg-white p-4 [scrollbar-color:rgba(100,116,139,.55)_rgba(241,245,249,.9)] [scrollbar-width:thin] max-xl:hidden" aria-label="目前股票資訊">
+      <aside class="h-screen overflow-y-auto border-l border-slate-200 bg-white p-4 [scrollbar-color:rgba(100,116,139,.55)_rgba(241,245,249,.9)] [scrollbar-width:thin] max-xl:hidden" aria-label="目前股票資訊">
         <p class="m-0 text-xs font-black uppercase tracking-[.18em] text-cyan-700">Stock Panel</p>
         <StockInfoPanel :panel="activeRightPanel" @select-stock="selectStockContext" />
       </aside>
