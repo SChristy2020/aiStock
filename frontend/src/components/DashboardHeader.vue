@@ -32,6 +32,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from '../composables/useTheme'
+import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
 
 const router = useRouter()
 const searchText = ref('')
@@ -41,7 +42,13 @@ const headerThemeClass = computed(() => (isDark.value ? 'border-slate-700/60 bg-
 function submitSearch() {
   const query = searchText.value.trim()
   if (!query) return
-  router.push({ name: 'chat', query: { q: query } })
+  router.push(buildChatRouteLocation({
+    question: query,
+    pageType: 'dashboard',
+    entityType: 'market',
+    entityId: 'tw-market',
+    sourceView: 'DashboardHeader',
+  }))
   searchText.value = ''
 }
 

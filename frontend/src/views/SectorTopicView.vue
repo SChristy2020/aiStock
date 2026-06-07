@@ -161,6 +161,7 @@ import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
 import SectionHeader from '../components/home/SectionHeader.vue'
 import { clamp, fallbackRelatedNews, formatPercent, normalizeSectors, normalizeTopics } from '../lib/sectorTopicData'
+import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
 
 const props = defineProps({
   sectorName: {
@@ -324,6 +325,13 @@ function openTopic(topic) {
 }
 
 function askQuestion(prompt) {
-  router.push({ name: 'chat', query: { q: prompt } })
+  router.push(buildChatRouteLocation({
+    question: prompt,
+    pageType: 'sector',
+    entityType: 'sector',
+    entityId: activeSector.name,
+    sourceView: 'SectorTopicView',
+    selectedSymbols: activeSector.stocks?.map((stock) => stock.symbol) || [],
+  }))
 }
 </script>

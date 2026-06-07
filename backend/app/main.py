@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from app.api.chat import router as chat_router
 
 app = FastAPI(title="AI Stock Backend", version="0.2.0")
 
@@ -27,6 +27,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(chat_router)
 
 TWSE_BASE_URL = "https://openapi.twse.com.tw/v1"
 TWSE_SITE_BASE_URL = "https://www.twse.com.tw"
@@ -197,10 +199,6 @@ AI_SYMBOLS = [
 ]
 
 
-class ChatRequest(BaseModel):
-    question: str
-
-
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -252,10 +250,10 @@ def stock_detail(symbol: str):
     return payload
 
 
-@app.post("/api/chat")
-def create_chat(request: ChatRequest):
+@app.post("/api/chat-legacy")
+def create_chat_legacy(request: dict[str, Any]):
     return {
-        "question": request.question,
+        "question": request.get("question", "") if isinstance(request, dict) else "",
         "answer": "AI 分析服務已收到你的問題。下一步可串接 LLM，並把即時行情、新聞與財報資料一起送進上下文。",
     }
 

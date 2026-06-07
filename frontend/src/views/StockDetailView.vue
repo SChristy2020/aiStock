@@ -183,6 +183,7 @@ import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
+import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
 
 const props = defineProps({
   symbol: {
@@ -382,7 +383,14 @@ function askAi(kind) {
     move: `請解釋 ${props.symbol} ${detail.value.name || ''} 今天漲跌的可能原因，並標示資料時間。`,
     fundamental: `請整理 ${props.symbol} ${detail.value.name || ''} 的基本面重點，包含產業、股本、財務摘要與需要追蹤的風險。`,
   }
-  router.push({ name: 'chat', query: { q: prompts[kind] || prompts.analysis } })
+  router.push(buildChatRouteLocation({
+    question: prompts[kind] || prompts.analysis,
+    pageType: 'stock',
+    entityType: 'stock',
+    entityId: props.symbol,
+    sourceView: 'StockDetailView',
+    selectedSymbols: [props.symbol],
+  }))
 }
 
 function fallbackDetail(symbol) {

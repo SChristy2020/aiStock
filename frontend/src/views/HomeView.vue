@@ -332,6 +332,7 @@ import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
 import TaiexTrendChart from '../components/home/TaiexTrendChart.vue'
+import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
 
 const router = useRouter()
 const searchText = ref('')
@@ -615,7 +616,13 @@ async function fetchHomeData() {
 
 function goToChat(text) {
   const query = text || '請幫我整理今天台股市場重點'
-  router.push({ name: 'chat', query: { q: query } })
+  router.push(buildChatRouteLocation({
+    question: query,
+    pageType: 'dashboard',
+    entityType: 'market',
+    entityId: 'tw-market',
+    sourceView: 'HomeView',
+  }))
 }
 
 function openStockSearch() {

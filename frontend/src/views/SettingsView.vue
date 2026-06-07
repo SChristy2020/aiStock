@@ -77,6 +77,7 @@
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
+import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
 
 const router = useRouter()
 
@@ -99,6 +100,9 @@ const notifications = [
 ]
 
 function goToChat(query) {
-  router.push({ name: 'chat', query: { q: query } })
+  router.push(buildChatRouteLocation({
+    question: query,
+    sourceView: 'SettingsView',
+  }))
 }
 </script>
