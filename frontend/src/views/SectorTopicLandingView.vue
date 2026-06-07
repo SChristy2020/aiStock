@@ -25,7 +25,7 @@
                   v-for="option in viewModes"
                   :key="option.value"
                   class="min-h-11 flex-1 rounded-xl px-4 text-sm font-black transition"
-                  :class="viewMode === option.value ? 'bg-cyan-300 text-slate-950' : 'text-slate-300 hover:bg-white/6 hover:text-white'"
+                  :class="viewMode === option.value ? activeViewModeClass : 'text-slate-300 hover:bg-white/6 hover:text-white'"
                   type="button"
                   @click="viewMode = option.value"
                 >
@@ -161,9 +161,11 @@ import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
 import SectionHeader from '../components/home/SectionHeader.vue'
 import TreemapBoard from '../components/sector/TreemapBoard.vue'
+import { useTheme } from '../composables/useTheme'
 import { clamp, formatPercent, normalizeSectors, normalizeTopics, parseSignedNumber } from '../lib/sectorTopicData'
 
 const router = useRouter()
+const { isDark } = useTheme()
 
 const viewMode = ref('sector')
 const rankingMode = ref('capitalFlow')
@@ -282,6 +284,11 @@ const rankingValueTitle = computed(() => {
   return '漲跌'
 })
 
+const activeViewModeClass = computed(() => {
+  if (isDark.value) return 'bg-cyan-900/80 text-cyan-100 ring-1 ring-cyan-400/35'
+  return 'bg-cyan-300 text-slate-950'
+})
+
 onMounted(fetchHomeData)
 
 watch(viewMode, () => {
@@ -387,6 +394,14 @@ function nodeValue(item) {
 }
 
 function metricColor(metric, alpha = 1) {
+  if (isDark.value) {
+    if (metric >= 4) return `rgba(159, 18, 57, ${alpha})`
+    if (metric >= 2) return `rgba(190, 24, 93, ${alpha})`
+    if (metric >= 0) return `rgba(8, 47, 73, ${alpha})`
+    if (metric >= -3) return `rgba(21, 128, 61, ${alpha})`
+    return `rgba(20, 83, 45, ${alpha})`
+  }
+
   if (metric >= 4) return `rgba(180, 38, 54, ${alpha})`
   if (metric >= 2) return `rgba(209, 109, 129, ${alpha})`
   if (metric >= 0) return `rgba(233, 242, 239, ${alpha})`

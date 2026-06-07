@@ -19,6 +19,7 @@ import { TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useTheme } from '../../composables/useTheme'
 
 echarts.use([TreemapChart, TooltipComponent, CanvasRenderer])
 
@@ -34,6 +35,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['select', 'back'])
+const { isDark } = useTheme()
 
 const chartElement = ref(null)
 let chartInstance = null
@@ -65,6 +67,13 @@ watch(
   { deep: true }
 )
 
+watch(isDark, () => {
+  nextTick(() => {
+    renderChart()
+    resizeChart()
+  })
+})
+
 function initChart() {
   if (!chartElement.value || chartInstance) return
   chartInstance = echarts.init(chartElement.value, null, { renderer: 'canvas' })
@@ -84,16 +93,26 @@ function observeResize() {
 function renderChart() {
   if (!chartInstance) return
 
+  const labelColor = isDark.value ? '#f8fafc' : '#0f172a'
+  const upperLabelColor = isDark.value ? '#dbeafe' : '#334155'
+  const tooltipBackground = isDark.value ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.98)'
+  const tooltipBorder = isDark.value ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.18)'
+  const tooltipText = isDark.value ? '#e2e8f0' : '#334155'
+  const itemBorder = isDark.value ? 'rgba(226,232,240,0.88)' : 'rgba(241,245,249,0.85)'
+  const levelBorder = isDark.value ? 'rgba(186,230,253,0.35)' : '#d9f3ef'
+  const upperLabelBackground = isDark.value ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.86)'
+  const upperLabelBorder = isDark.value ? 'rgba(51,65,85,0.85)' : 'rgba(226,232,240,0.9)'
+
   chartInstance.setOption(
     {
       animation: false,
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'item',
-        backgroundColor: 'rgba(15,23,42,0.96)',
-        borderColor: 'rgba(148,163,184,0.28)',
+        backgroundColor: tooltipBackground,
+        borderColor: tooltipBorder,
         textStyle: {
-          color: '#e2e8f0',
+          color: tooltipText,
           fontFamily: 'inherit',
         },
         formatter: (params) => buildTooltip(params.data),
@@ -111,7 +130,7 @@ function renderChart() {
           label: {
             show: true,
             formatter: (params) => params.data?.label || params.name,
-            color: '#f8fafc',
+            color: labelColor,
             fontWeight: 800,
             fontSize: 18,
             lineHeight: 28,
@@ -120,12 +139,16 @@ function renderChart() {
           upperLabel: {
             show: true,
             height: 38,
-            color: '#e2e8f0',
+            color: upperLabelColor,
+            backgroundColor: upperLabelBackground,
+            borderColor: upperLabelBorder,
+            borderWidth: 1,
+            padding: [8, 10],
             fontWeight: 900,
             fontSize: 16,
           },
           itemStyle: {
-            borderColor: 'rgba(241,245,249,0.85)',
+            borderColor: itemBorder,
             borderWidth: 2,
             gapWidth: 2,
           },
@@ -133,14 +156,18 @@ function renderChart() {
             {
               colorSaturation: [0.22, 0.58],
               itemStyle: {
-                borderColor: '#d9f3ef',
+                borderColor: levelBorder,
                 borderWidth: 3,
                 gapWidth: 4,
               },
               upperLabel: {
                 show: true,
                 height: 42,
-                color: '#334155',
+                color: upperLabelColor,
+                backgroundColor: upperLabelBackground,
+                borderColor: upperLabelBorder,
+                borderWidth: 1,
+                padding: [8, 10],
                 fontWeight: 900,
                 fontSize: 18,
               },
@@ -154,7 +181,7 @@ function renderChart() {
               },
               label: {
                 show: true,
-                color: '#f8fafc',
+                color: labelColor,
                 fontWeight: 800,
                 fontSize: 16,
                 lineHeight: 24,

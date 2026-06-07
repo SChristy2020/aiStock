@@ -9,6 +9,7 @@ import TopicDetailView from './views/TopicDetailView.vue'
 import WatchlistView from './views/WatchlistView.vue'
 import NewsInsightsView from './views/NewsInsightsView.vue'
 import SettingsView from './views/SettingsView.vue'
+import { initTheme } from './composables/useTheme'
 import './styles.css'
 
 const routes = [
@@ -27,5 +28,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
 })
+
+initTheme()
 
 createApp(App).use(router).mount('#app')

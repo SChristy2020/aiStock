@@ -1,11 +1,11 @@
 <template>
   <article
-    class="rounded-lg border border-cyan-100/15 bg-slate-950/68 text-slate-100 shadow-sm"
-    :class="isCompact ? 'p-4' : 'p-5'"
+    class="chart-shell rounded-lg border shadow-sm"
+    :class="[isCompact ? 'p-4' : 'p-5', articleThemeClass]"
   >
     <div class="flex items-start justify-between gap-4" :class="isCompact ? 'mb-2' : 'mb-3 max-md:block'">
       <div class="min-w-0">
-        <h3 class="m-0 truncate font-black text-white" :class="isCompact ? 'text-lg' : 'text-3xl'">
+        <h3 class="m-0 truncate font-black" :class="[isCompact ? 'text-lg' : 'text-3xl', titleThemeClass]">
           {{ chart.title }}
         </h3>
         <div class="mt-2 flex flex-wrap items-end gap-3">
@@ -23,7 +23,7 @@
           </span>
         </div>
       </div>
-      <div class="shrink-0 pt-1 text-right font-bold text-slate-200" :class="isCompact ? 'text-sm' : 'text-lg max-md:mt-2 max-md:text-left'">
+      <div class="shrink-0 pt-1 text-right font-bold" :class="[isCompact ? 'text-sm' : 'text-lg max-md:mt-2 max-md:text-left', metaThemeClass]">
         {{ chart.tradeValue }}
       </div>
     </div>
@@ -38,6 +38,7 @@ import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/compon
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useTheme } from '../../composables/useTheme'
 
 echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
@@ -56,10 +57,14 @@ const props = defineProps({
 const chartElement = ref(null)
 let chartInstance = null
 
+const { isDark } = useTheme()
 const isCompact = computed(() => props.size === 'compact')
 const isDown = computed(() => String(props.chart.change ?? '').startsWith('-'))
 const points = computed(() => props.chart.points ?? [])
 const hasVolume = computed(() => !isCompact.value && points.value.some((point) => Number(point.volume) > 0))
+const articleThemeClass = computed(() => (isDark.value ? 'chart-shell--dark' : 'chart-shell--light'))
+const titleThemeClass = computed(() => (isDark.value ? 'chart-title--dark' : 'chart-title--light'))
+const metaThemeClass = computed(() => (isDark.value ? 'chart-meta--dark' : 'chart-meta--light'))
 
 onMounted(() => {
   nextTick(() => {
@@ -86,6 +91,13 @@ watch(
   { deep: true }
 )
 
+watch(isDark, () => {
+  nextTick(() => {
+    renderChart()
+    resizeChart()
+  })
+})
+
 function initChart() {
   if (!chartElement.value || chartInstance) return
   chartInstance = echarts.init(chartElement.value, null, { renderer: 'canvas' })
@@ -103,22 +115,31 @@ function renderChart() {
   const maxPrice = finitePrices.length ? Math.max(...finitePrices) : 1
   const padding = Math.max((maxPrice - minPrice) * 0.12, isCompact.value ? 2 : 20)
   const showVolume = hasVolume.value
+  const lineColor = isDark.value ? '#93c5fd' : '#60a5fa'
+  const volumeColor = isDark.value ? 'rgba(103,232,249,0.55)' : 'rgba(14,165,233,0.42)'
+  const axisLineColor = isDark.value ? 'rgba(148,163,184,0.45)' : 'rgba(148,163,184,0.34)'
+  const gridLineColor = isDark.value ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.18)'
+  const axisLabelColor = isDark.value ? '#94a3b8' : '#64748b'
+  const tooltipBackground = isDark.value ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.97)'
+  const tooltipBorder = isDark.value ? 'rgba(103,232,249,0.25)' : 'rgba(148,163,184,0.22)'
+  const tooltipText = isDark.value ? '#e2e8f0' : '#334155'
+  const markLineColor = isDark.value ? '#64748b' : '#94a3b8'
 
   chartInstance.setOption(
     {
       animation: false,
       backgroundColor: 'transparent',
-      color: ['#93c5fd', '#67e8f9'],
+      color: [lineColor, volumeColor],
       tooltip: {
         trigger: 'axis',
         axisPointer: {
           type: 'cross',
-          lineStyle: { color: 'rgba(148,163,184,0.45)' },
-          crossStyle: { color: 'rgba(148,163,184,0.45)' },
+          lineStyle: { color: axisLineColor },
+          crossStyle: { color: axisLineColor },
         },
-        backgroundColor: 'rgba(15,23,42,0.92)',
-        borderColor: 'rgba(103,232,249,0.25)',
-        textStyle: { color: '#e2e8f0' },
+        backgroundColor: tooltipBackground,
+        borderColor: tooltipBorder,
+        textStyle: { color: tooltipText },
         formatter: formatTooltip,
       },
       axisPointer: showVolume ? { link: [{ xAxisIndex: [0, 1] }] } : undefined,
@@ -134,30 +155,30 @@ function renderChart() {
             top: isCompact.value ? 12 : 18,
             bottom: isCompact.value ? 24 : 36,
           },
-      xAxis: buildXAxis(labels, showVolume),
-      yAxis: buildYAxis(minPrice, maxPrice, padding, previousClose, showVolume),
-      series: buildSeries(prices, volumes, previousClose, showVolume),
+      xAxis: buildXAxis(labels, showVolume, axisLineColor, axisLabelColor, gridLineColor),
+      yAxis: buildYAxis(minPrice, maxPrice, padding, previousClose, showVolume, gridLineColor, axisLabelColor),
+      series: buildSeries(prices, volumes, previousClose, showVolume, lineColor, volumeColor, markLineColor),
     },
     true
   )
 }
 
-function buildXAxis(labels, showVolume) {
+function buildXAxis(labels, showVolume, axisLineColor, axisLabelColor, gridLineColor) {
   const lineAxis = {
     type: 'category',
     boundaryGap: false,
     data: labels,
-    axisLine: { lineStyle: { color: 'rgba(148,163,184,0.25)' } },
+    axisLine: { lineStyle: { color: axisLineColor } },
     axisTick: { show: false },
     axisLabel: {
-      color: '#94a3b8',
+      color: axisLabelColor,
       fontSize: isCompact.value ? 11 : 13,
       hideOverlap: true,
       interval: labelInterval,
     },
     splitLine: {
       show: true,
-      lineStyle: { color: 'rgba(148,163,184,0.14)' },
+      lineStyle: { color: gridLineColor },
     },
   }
 
@@ -170,18 +191,18 @@ function buildXAxis(labels, showVolume) {
       gridIndex: 1,
       boundaryGap: true,
       data: labels,
-      axisLine: { lineStyle: { color: 'rgba(148,163,184,0.2)' } },
+      axisLine: { lineStyle: { color: axisLineColor } },
       axisTick: { show: false },
       axisLabel: { show: false },
       splitLine: {
         show: true,
-        lineStyle: { color: 'rgba(148,163,184,0.12)' },
+        lineStyle: { color: gridLineColor },
       },
     },
   ]
 }
 
-function buildYAxis(minPrice, maxPrice, padding, previousClose, showVolume) {
+function buildYAxis(minPrice, maxPrice, padding, previousClose, showVolume, gridLineColor, axisLabelColor) {
   const leftAxis = {
     type: 'value',
     min: Math.floor(minPrice - padding),
@@ -193,7 +214,7 @@ function buildYAxis(minPrice, maxPrice, padding, previousClose, showVolume) {
       formatter: (value) => formatAxisPrice(value),
     },
     splitLine: {
-      lineStyle: { color: 'rgba(148,163,184,0.14)' },
+        lineStyle: { color: gridLineColor },
     },
   }
 
@@ -224,25 +245,25 @@ function buildYAxis(minPrice, maxPrice, padding, previousClose, showVolume) {
       gridIndex: 1,
       splitNumber: 2,
       axisLabel: {
-        color: '#94a3b8',
+        color: axisLabelColor,
         fontSize: 12,
         formatter: formatVolumeAxis,
       },
       splitLine: {
-        lineStyle: { color: 'rgba(148,163,184,0.12)' },
+        lineStyle: { color: gridLineColor },
       },
     },
   ]
 }
 
-function buildSeries(prices, volumes, previousClose, showVolume) {
+function buildSeries(prices, volumes, previousClose, showVolume, lineColor, volumeColor, markLineColor) {
   const lineSeries = {
     name: props.chart.title || '指數',
     type: 'line',
     data: prices,
     smooth: true,
     showSymbol: false,
-    lineStyle: { width: isCompact.value ? 2 : 3, color: '#93c5fd' },
+    lineStyle: { width: isCompact.value ? 2 : 3, color: lineColor },
     areaStyle: {
       color: {
         type: 'linear',
@@ -251,8 +272,8 @@ function buildSeries(prices, volumes, previousClose, showVolume) {
         x2: 0,
         y2: 1,
         colorStops: [
-          { offset: 0, color: 'rgba(147,197,253,0.34)' },
-          { offset: 1, color: 'rgba(147,197,253,0.04)' },
+          { offset: 0, color: isDark.value ? 'rgba(147,197,253,0.34)' : 'rgba(96,165,250,0.22)' },
+          { offset: 1, color: isDark.value ? 'rgba(147,197,253,0.04)' : 'rgba(96,165,250,0.02)' },
         ],
       },
     },
@@ -260,7 +281,7 @@ function buildSeries(prices, volumes, previousClose, showVolume) {
       ? {
           symbol: 'none',
           silent: true,
-          lineStyle: { color: '#64748b', type: 'dashed', width: 1 },
+          lineStyle: { color: markLineColor, type: 'dashed', width: 1 },
           label: { show: false },
           data: [{ yAxis: previousClose }],
         }
@@ -279,7 +300,7 @@ function buildSeries(prices, volumes, previousClose, showVolume) {
       data: volumes,
       barWidth: '70%',
       itemStyle: {
-        color: 'rgba(103,232,249,0.55)',
+        color: volumeColor,
         borderRadius: [2, 2, 0, 0],
       },
     },
@@ -339,18 +360,53 @@ function formatVolumeTooltip(value) {
 </script>
 
 <style scoped>
+:global([data-theme="dark"] .chart-shell--dark) {
+  border-color: rgba(165, 243, 252, 0.15);
+  background: rgba(2, 6, 23, 0.68);
+  color: #e2e8f0;
+}
+
+:global([data-theme="light"] .chart-shell--light) {
+  border-color: #d7e1ee;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+:global([data-theme="dark"] .chart-title--dark) {
+  color: #f8fafc;
+}
+
+:global([data-theme="light"] .chart-title--light) {
+  color: #0f172a;
+}
+
+:global([data-theme="dark"] .chart-meta--dark) {
+  color: #cbd5e1;
+}
+
+:global([data-theme="light"] .chart-meta--light) {
+  color: #334155;
+}
+
 :deep(.echarts-tooltip) {
   min-width: 160px;
 }
 
-:deep(.echarts-tooltip-time) {
+:global([data-theme="dark"] .echarts-tooltip-time) {
   margin-bottom: 8px;
   color: #e2e8f0;
   font-size: 15px;
   font-weight: 800;
 }
 
-:deep(.echarts-tooltip-row) {
+:global([data-theme="light"] .echarts-tooltip-time) {
+  margin-bottom: 8px;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+:global([data-theme="dark"] .echarts-tooltip-row) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -360,8 +416,23 @@ function formatVolumeTooltip(value) {
   line-height: 1.8;
 }
 
-:deep(.echarts-tooltip-row strong) {
+:global([data-theme="light"] .echarts-tooltip-row) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+:global([data-theme="dark"] .echarts-tooltip-row strong) {
   color: #f8fafc;
+  font-size: 15px;
+}
+
+:global([data-theme="light"] .echarts-tooltip-row strong) {
+  color: #0f172a;
   font-size: 15px;
 }
 </style>
