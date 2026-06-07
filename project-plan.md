@@ -47,7 +47,8 @@ Sidebar 只放真正頁面，不放 Dashboard 內錨點、AI prompt 動作、或
 - `上下文頁面`：是真頁面，但依賴目前股票、類股或內容上下文，不放在 sidebar。
 - `頁內錨點`：只屬於同一頁內 section，不能出現在 sidebar。
 - `頁內分頁`：只屬於單一頁面的 tab 或內部分區，不能出現在 sidebar。
-- `全域工具`：像股票搜尋 / Command Palette，可出現在 sidebar 頂部或 header，但不屬於主導覽樹。
+- `功能按鈕`：像 `AI 助理`，可固定出現在 sidebar 內，但不屬於 route 清單子項。
+- `混合入口`：像 `個股詳情`，名稱屬於主導覽，但實際行為可以是開啟搜尋工具而非直接切 route。
 
 ### Sidebar 主頁面
 
@@ -57,8 +58,11 @@ MARKET OS
 
 主頁面
 ├─ Dashboard 首頁                [Sidebar 頁面] route: /
-├─ AI Chat 對話中心              [Sidebar 頁面] route: /chat
+├─ 個股詳情                      [混合入口] action: 開啟 Command Palette
 └─ Sector / Topic 類股題材       [Sidebar 頁面] route: /sectors
+
+AI 助理
+└─ AI 助理                       [功能按鈕] route: /chat
 
 個人頁面
 ├─ Watchlist 自選股              [Sidebar 頁面] route: /watchlist
@@ -70,17 +74,22 @@ MARKET OS
 
 ```text
 Stock Detail 股票詳情            [上下文頁面] route: /stocks/:symbol
-股票搜尋 / Command Palette       [全域工具]
-SESSION / 快速動作               [全域工具]
-投資組合健檢 / 偏好設定 prompt   [AI 動作，不屬於導覽]
+Sector Detail 類股分析          [上下文頁面] route: /sectors/sector/:sectorName
+Topic Detail 題材分析           [上下文頁面] route: /sectors/topic/:topicName
 Dashboard 錨點區塊               [頁內錨點]
 ```
+
+補充規則：
+
+- `AI 助理` 在 sidebar 中是單一入口，詳細動作由進入 AI Chat 後承接。
+- `個股詳情` 在 sidebar 中代表搜尋入口名稱，不代表固定連到某支股票頁。
 
 Sidebar 的整體目的：
 
 - 讓使用者一眼看懂哪些是網站主頁面。
 - 讓導覽層級和頁內結構明確分開。
-- 讓搜尋、AI 快捷動作、自選股上下文各自回到正確層級。
+- 讓 `AI 助理` 成為清楚的單一入口。
+- 讓 `個股詳情` 留在主頁面區塊，承接全站股票搜尋流程。
 
 ## Dashboard 首頁
 
@@ -321,25 +330,58 @@ Stock Detail 股票詳情
 頁內錨點：
 
 ```text
+#entry-hero
+#view-mode
+#heatmap
 #sector-ranking
-#components
-#ai-reading
-#hot-themes
-#capital-flow
+#market-filters
 ```
 
-這頁主要幫助使用者理解「資金現在在哪裡」。
+這組頁面的核心流程是：
+
+1. 先在入口頁選出要研究的類股或題材。
+2. 再進入專業分析頁查看結構、催化與代表股。
+
+入口頁 `/sectors` 不承擔深度分析，而是負責幫使用者縮小研究範圍。
 
 ```text
-Sector & Topic 類股 / 主題頁
-├─ 類股排行
-├─ 類股漲跌熱力圖
-├─ 類股內成分股
-├─ 強勢股 / 弱勢股
-├─ 近期熱門題材
-├─ 資金流向
-├─ 相關新聞
-└─ AI 類股解讀
+Sector / Topic 類股題材
+├─ Step 1. 類股 / 題材入口頁
+│  ├─ 視角切換：類股 / 題材
+│  ├─ 板塊圖（Heatmap / Treemap）
+│  ├─ 排行榜（強勢 / 弱勢 / 成交金額 / 資金流 / 熱度）
+│  ├─ 快速篩選（上市 / 上櫃、漲幅、量能、熱度）
+│  └─ 點擊後進入專業分析頁
+├─ Step 2. 類股專業分析頁
+│  ├─ 類股摘要
+│  ├─ 類股走勢與資金流
+│  ├─ 代表股 / 強弱股 / 成分股
+│  ├─ 題材與新聞催化
+│  ├─ 風險與觀察重點
+│  └─ 導向個股專業分析頁
+└─ Step 2b. 題材專業分析頁
+   ├─ 題材定義與熱度
+   ├─ 受惠族群與代表股
+   ├─ 題材擴散度
+   ├─ 新聞事件與延續性
+   └─ 導向個股專業分析頁
+```
+
+Route 定義：
+
+```text
+/sectors                         入口頁，不承擔深度分析
+/sectors/sector/:sectorName      類股專業分析頁
+/sectors/topic/:topicName        題材專業分析頁
+/stocks/:symbol                  個股專業分析頁
+```
+
+入口頁互動規格：
+
+```text
+viewMode = sector | topic
+rankingMode = gainers | losers | turnover | capitalFlow | heat
+marketScope = listed | otc | all
 ```
 
 適合的 AI 問題：
@@ -352,11 +394,31 @@ AI 概念股裡誰最抗跌？
 這個類股裡有哪些股票最值得觀察？
 ```
 
-類股頁的目標：
+入口頁的目標：
 
-- 告訴使用者今天哪些族群強、哪些弱。
-- 區分類股只是短線反彈，還是有題材 / 資金支撐。
-- 幫使用者從類股進一步找到可追蹤個股。
+- 讓使用者先看見今天哪些類股或題材最值得研究。
+- 用板塊圖與排行快速縮小範圍，不在入口頁就展開深度分析。
+- 明確導向下一層的類股頁或題材頁。
+
+專業分析頁的最小資料需求：
+
+```text
+summary
+leaders
+laggards
+components
+capitalFlow
+relatedNews
+relatedTopics
+aiPrompts
+```
+
+類股 / 題材專業分析頁的目標：
+
+- 告訴使用者現在偏強、偏弱或震盪，並給出一句判斷理由。
+- 區分類股或題材只是短線反彈，還是有資金 / 事件支撐。
+- 幫使用者從類股或題材進一步找到可追蹤個股。
+- 保留 AI 入口，但 AI 角色是補充分析，不是主導航。
 
 ## Watchlist 自選股 / 投資組合
 
@@ -672,7 +734,13 @@ Stock Detail                     [上下文頁面]
 └─ 帶入目前股票代號、行情、基本面、籌碼面、技術面、新聞
 
 Sector / Topic                   [Sidebar 頁面]
+└─ 帶入類股 / 題材入口、板塊圖、排行與市場篩選條件
+
+Sector Detail                    [上下文頁面]
 └─ 帶入目前類股、成分股、資金流向、相關新聞
+
+Topic Detail                     [上下文頁面]
+└─ 帶入目前題材、受惠族群、代表股、相關新聞
 
 Watchlist                        [Sidebar 頁面]
 └─ 帶入使用者自選股、分組、今日異常、投資偏好

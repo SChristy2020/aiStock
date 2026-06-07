@@ -2,8 +2,10 @@
   <main class="min-h-screen bg-[#f4f7fb] text-slate-950">
     <div class="min-h-screen">
       <AppSidebar />
-      <section class="min-w-0 px-4 pb-14 pt-20 xl:ml-[300px] xl:px-8">
-        <div class="mx-auto grid w-full max-w-[1440px] gap-5">
+      <section class="min-w-0 xl:ml-[300px]">
+        <DashboardHeader />
+        <div class="px-4 pb-14 pt-5 xl:px-8">
+          <div class="mx-auto grid w-full max-w-[1440px] gap-5">
       <header class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <RouterLink class="text-sm font-black text-cyan-700 no-underline hover:text-cyan-900" to="/">
@@ -168,6 +170,7 @@
           </div>
         </section>
       </template>
+          </div>
         </div>
       </section>
     </div>
@@ -179,6 +182,7 @@ import * as echarts from 'echarts'
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
+import DashboardHeader from '../components/DashboardHeader.vue'
 
 const props = defineProps({
   symbol: {

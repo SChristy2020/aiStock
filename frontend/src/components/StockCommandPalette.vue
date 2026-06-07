@@ -1,15 +1,5 @@
 <template>
   <div>
-    <button
-      class="fixed right-5 top-5 z-40 inline-flex h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-black text-slate-800 shadow-lg shadow-slate-950/10 transition hover:border-cyan-400 hover:bg-cyan-50 max-sm:bottom-5 max-sm:top-auto"
-      type="button"
-      @click="openPalette"
-    >
-      <span class="text-base">⌕</span>
-      <span>股票搜尋</span>
-      <kbd class="rounded border border-slate-300 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-500">Ctrl K</kbd>
-    </button>
-
     <Teleport to="body">
       <div v-if="isOpen" class="fixed inset-0 z-50 bg-slate-950/60 p-4 backdrop-blur-sm" @click.self="closePalette">
         <section class="mx-auto mt-[8vh] w-[min(760px,100%)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl">

@@ -3,8 +3,10 @@
     <div class="min-h-screen">
       <AppSidebar />
 
-      <section class="min-w-0 px-4 pb-14 pt-20 xl:ml-[300px] xl:px-8">
-        <div class="mx-auto grid w-full max-w-[1440px] gap-5">
+      <section class="min-w-0 xl:ml-[300px]">
+        <DashboardHeader />
+        <div class="px-4 pb-14 pt-5 xl:px-8">
+          <div class="mx-auto grid w-full max-w-[1440px] gap-5">
           <header class="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p class="m-0 text-xs font-black uppercase tracking-[.18em] text-cyan-700">Sidebar 頁面</p>
@@ -91,6 +93,7 @@
               </article>
             </div>
           </section>
+          </div>
         </div>
       </section>
     </div>
@@ -100,6 +103,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
+import DashboardHeader from '../components/DashboardHeader.vue'
 
 const router = useRouter()
 
@@ -133,6 +137,6 @@ function viewStock(symbol) {
 }
 
 function goToSector(sectorName) {
-  router.push({ name: 'sector-topic', params: { sectorName } })
+  router.push({ name: 'sector-detail', params: { sectorName } })
 }
 </script>

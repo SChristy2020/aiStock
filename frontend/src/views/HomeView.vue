@@ -4,7 +4,8 @@
       <AppSidebar />
 
       <section class="min-w-0 xl:ml-[300px]">
-        <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <DashboardHeader />
+        <header v-if="false" class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
           <div class="mx-auto grid w-[min(1500px,calc(100%_-_32px))] grid-cols-[minmax(260px,1fr)_auto] items-center gap-4 py-3 max-lg:grid-cols-1">
             <form class="relative" @submit.prevent="goToChat(searchText)">
               <label class="sr-only" for="dashboard-search">輸入股票、題材或盤勢問題</label>
@@ -21,12 +22,13 @@
             </form>
 
             <div class="flex flex-wrap items-center justify-end gap-2 max-lg:justify-start">
-              <RouterLink class="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-black text-slate-800 no-underline transition hover:border-slate-400 hover:bg-slate-50" to="/stocks/2330">
-                台積電詳情
-              </RouterLink>
-              <RouterLink class="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-black text-slate-800 no-underline transition hover:border-slate-400 hover:bg-slate-50" to="/sectors">
-                題材排行
-              </RouterLink>
+              <button
+                class="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-black text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+                type="button"
+                @click="openStockSearch"
+              >
+                <span class="text-base">⌕</span> 個股詳情/股票搜尋
+              </button>
             </div>
           </div>
         </header>
@@ -328,6 +330,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
+import DashboardHeader from '../components/DashboardHeader.vue'
 import TaiexTrendChart from '../components/home/TaiexTrendChart.vue'
 
 const router = useRouter()
@@ -615,6 +618,10 @@ function goToChat(text) {
   router.push({ name: 'chat', query: { q: query } })
 }
 
+function openStockSearch() {
+  window.dispatchEvent(new CustomEvent('open-stock-command-palette'))
+}
+
 function showIntradaySummary() {
   goToChat('請整理今天台股盤中摘要，列出 3 個觀察重點、強弱類股與風險提醒')
 }
@@ -632,7 +639,7 @@ function askTopic(topic) {
 }
 
 function goToSector(sector) {
-  router.push({ name: 'sector-topic', params: { sectorName: sector.name } })
+  router.push({ name: 'sector-detail', params: { sectorName: sector.name } })
 }
 
 function formatPercent(value) {
