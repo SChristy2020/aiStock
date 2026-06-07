@@ -27,7 +27,7 @@
 
       <div class="min-w-0 px-4 py-10 xl:ml-[300px] xl:px-8">
         <div class="mx-auto w-full max-w-[1180px]">
-        <section class="mb-10">
+        <section id="sector-ranking" class="mb-10">
         <SectionHeader eyebrow="Sector Ranking" title="類股排行" />
         <div class="overflow-hidden rounded-lg border border-cyan-100/15 bg-slate-950/78">
           <div class="grid min-h-12 grid-cols-[64px_minmax(140px,1fr)_120px_120px_140px] items-center gap-3 border-b border-cyan-100/10 bg-slate-900/80 px-4 text-sm font-black text-slate-400 max-md:grid-cols-[52px_minmax(120px,1fr)_96px_96px]">
@@ -59,7 +59,7 @@
       </section>
 
       <section class="mb-10 grid grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)] gap-6 max-lg:grid-cols-1">
-        <div>
+        <div id="components">
           <SectionHeader eyebrow="Components" title="類股內成分股" />
           <div class="overflow-hidden rounded-lg border border-cyan-100/15 bg-slate-950/78">
             <div class="grid min-h-12 grid-cols-[1fr_.6fr_.6fr_1fr] items-center gap-3 border-b border-cyan-100/10 px-4 text-sm font-black text-slate-400 max-sm:grid-cols-[1fr_.7fr_.7fr]">
@@ -84,7 +84,7 @@
           </div>
         </div>
 
-        <div>
+        <div id="ai-reading">
           <SectionHeader eyebrow="AI Reading" title="AI 類股解讀" />
           <article class="rounded-lg border border-cyan-100/15 bg-slate-950/78 p-5">
             <div class="flex items-start justify-between gap-4">
@@ -118,7 +118,7 @@
       </section>
 
       <section class="grid grid-cols-2 gap-6 pb-12 max-lg:grid-cols-1">
-        <div>
+        <div id="hot-themes">
           <SectionHeader eyebrow="Hot Themes" title="近期熱門題材" />
           <div class="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <button
@@ -133,7 +133,7 @@
           </div>
         </div>
 
-        <div>
+        <div id="capital-flow">
           <SectionHeader eyebrow="Capital Flow" title="資金流向" />
           <div class="space-y-3 rounded-lg border border-cyan-100/15 bg-slate-950/78 p-5">
             <div v-for="flow in capitalFlows" :key="flow.label">

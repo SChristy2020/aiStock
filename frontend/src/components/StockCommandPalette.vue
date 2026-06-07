@@ -102,11 +102,13 @@ watch(query, () => {
 
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown)
+  window.addEventListener('open-stock-command-palette', openPalette)
   results.value = fallbackResults
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
+  window.removeEventListener('open-stock-command-palette', openPalette)
   window.clearTimeout(searchTimer)
   abortController?.abort()
 })

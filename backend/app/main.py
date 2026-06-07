@@ -224,6 +224,11 @@ def home_snapshot():
     return payload
 
 
+@app.get("/api/stocks/search")
+def stock_search(q: str = ""):
+    return {"results": build_stock_search_results(q)}
+
+
 @app.get("/api/stocks/{symbol}")
 def stock_detail(symbol: str):
     cleaned_symbol = clean_text(symbol).upper().replace(".TW", "")
@@ -278,6 +283,7 @@ def build_stock_detail_payload(symbol: str) -> dict[str, Any]:
         "updatedAt": datetime.now(TAIPEI_TZ).strftime("%Y-%m-%d %H:%M"),
         "source": "TWSE OpenAPI + Yahoo Finance",
         "quote": quote_data,
+        "profile": build_company_profile(company_profile, stock, name or symbol),
         "candles": candles,
         "fundamentals": build_fundamental_items(company_profile, stock, latest_close),
         "chips": build_chip_items(stock),
@@ -285,6 +291,109 @@ def build_stock_detail_payload(symbol: str) -> dict[str, Any]:
         "news": build_stock_news_summary(symbol, name or symbol, change_percent),
         "aiAnalysis": build_ai_stock_analysis(name or symbol, stock, candles, change_percent),
     }
+
+
+def build_stock_search_results(query_text: str) -> list[dict[str, str]]:
+    query_value = clean_text(query_text).lower()
+    try:
+        stocks = normalize_stocks(fetch_twse_json("/exchangeReport/STOCK_DAY_ALL"))
+    except Exception:
+        stocks = []
+
+    if not query_value:
+        preferred_symbols = {"2330", "2317", "2454", "2308", "2382", "2881", "2603", "0050"}
+        selected = [stock for stock in stocks if stock["symbol"] in preferred_symbols]
+        return [stock_search_card(stock, {}) for stock in selected[:8]] or fallback_stock_search_results()
+
+    matched = [
+        stock
+        for stock in stocks
+        if query_value in stock["symbol"].lower() or query_value in stock["name"].lower()
+    ]
+    matched = sorted(
+        matched,
+        key=lambda stock: (
+            not stock["symbol"].startswith(query_value),
+            not stock["name"].lower().startswith(query_value),
+            -stock["tradeValue"],
+        ),
+    )[:12]
+
+    profiles_by_symbol = {}
+    if matched:
+        try:
+            profiles = fetch_twse_json("/opendata/t187ap03_L")
+            for profile in profiles:
+                symbol = clean_text(profile.get("公司代號"))
+                if symbol:
+                    profiles_by_symbol[symbol] = profile
+        except Exception:
+            profiles_by_symbol = {}
+
+    return [stock_search_card(stock, profiles_by_symbol.get(stock["symbol"], {})) for stock in matched]
+
+
+def stock_search_card(stock: dict[str, Any], profile: dict[str, Any]) -> dict[str, str]:
+    industry_code = clean_text(profile.get("產業別"))
+    return {
+        "symbol": stock["symbol"],
+        "name": stock["name"],
+        "companyName": profile.get("公司名稱") or stock["name"],
+        "market": "TWSE",
+        "industry": industry_display(industry_code),
+        "price": format_number(stock["price"], 2).rstrip("0").rstrip("."),
+        "change": f"{stock['changeAmount']:+.2f}",
+        "changePercent": format_percent(stock["changePercent"]),
+    }
+
+
+def fallback_stock_search_results() -> list[dict[str, str]]:
+    return [
+        {"symbol": "2330", "name": "台積電", "companyName": "台灣積體電路製造股份有限公司", "market": "TWSE", "industry": "半導體", "price": "-", "change": "-", "changePercent": "-"},
+        {"symbol": "2317", "name": "鴻海", "companyName": "鴻海精密工業股份有限公司", "market": "TWSE", "industry": "電子零組件", "price": "-", "change": "-", "changePercent": "-"},
+        {"symbol": "2454", "name": "聯發科", "companyName": "聯發科技股份有限公司", "market": "TWSE", "industry": "半導體", "price": "-", "change": "-", "changePercent": "-"},
+        {"symbol": "2308", "name": "台達電", "companyName": "台達電子工業股份有限公司", "market": "TWSE", "industry": "電子零組件", "price": "-", "change": "-", "changePercent": "-"},
+    ]
+
+
+def build_company_profile(profile: dict[str, Any], stock: dict[str, Any] | None, name: str) -> dict[str, str]:
+    industry_code = clean_text(profile.get("產業別"))
+    return {
+        "companyName": profile.get("公司名稱") or name,
+        "shortName": profile.get("公司簡稱") or name,
+        "industry": industry_display(industry_code),
+        "business": profile.get("主要經營業務") or profile.get("主要產品") or "",
+        "capital": format_capital(profile.get("實收資本額")),
+        "establishedDate": format_compact_date(profile.get("成立日期")),
+        "listedDate": format_compact_date(profile.get("上市日期") or profile.get("上櫃日期")),
+        "chairman": profile.get("董事長") or "",
+        "generalManager": profile.get("總經理") or "",
+        "spokesperson": profile.get("發言人") or "",
+        "website": profile.get("網址") or "",
+        "address": profile.get("住址") or "",
+        "tradeValue": f"{(stock.get('tradeValue', 0) / 100_000_000):,.1f} 億" if stock else "",
+    }
+
+
+def format_capital(value: Any) -> str:
+    amount = parse_number(value)
+    if amount is None:
+        return clean_text(value)
+    return f"{amount / 100_000_000:,.1f} 億"
+
+
+def industry_display(value: Any) -> str:
+    code = clean_text(value)
+    if not code:
+        return ""
+    return INDUSTRY_NAMES.get(code, code)
+
+
+def format_compact_date(value: Any) -> str:
+    text = clean_text(value)
+    if len(text) == 8 and text.isdigit():
+        return f"{text[:4]}-{text[4:6]}-{text[6:8]}"
+    return text
 
 
 def find_company_profile(symbol: str) -> dict[str, Any]:
@@ -325,8 +434,10 @@ def build_stock_quote(
     if price is None:
         price = last_candle.get("close")
 
-    previous_close = parse_number(meta.get("chartPreviousClose")) or previous_candle.get("close")
-    change = (price - previous_close) if price is not None and previous_close else (stock.get("changeAmount") if stock else 0)
+    stock_change = stock.get("changeAmount") if stock else None
+    stock_previous_close = (price - stock_change) if price is not None and stock_change is not None else None
+    previous_close = stock_previous_close or parse_number(meta.get("chartPreviousClose")) or previous_candle.get("close")
+    change = stock_change if stock_change is not None else ((price - previous_close) if price is not None and previous_close else 0)
     change_percent = (change / previous_close * 100) if previous_close else (stock.get("changePercent") if stock else 0)
     high = last_candle.get("high") or parse_number(meta.get("regularMarketDayHigh"))
     low = last_candle.get("low") or parse_number(meta.get("regularMarketDayLow"))
@@ -383,8 +494,8 @@ def build_fundamental_items(
     stock: dict[str, Any] | None,
     latest_close: float | None,
 ) -> list[dict[str, str]]:
-    capital = first_profile_value(profile, ["實收資本額", "資本額"])
-    industry = first_profile_value(profile, ["產業別", "產業"])
+    capital = format_capital(first_profile_value(profile, ["實收資本額", "資本額"]))
+    industry = industry_display(first_profile_value(profile, ["產業別", "產業"]))
     chairman = first_profile_value(profile, ["董事長"])
     spokesperson = first_profile_value(profile, ["發言人"])
     trade_value = stock.get("tradeValue", 0) if stock else 0

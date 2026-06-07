@@ -21,50 +21,8 @@
     </header>
 
     <div class="grid h-[calc(100vh-65px)] overflow-hidden bg-slate-100 grid-cols-[240px_248px_minmax(0,1fr)_304px] 2xl:grid-cols-[280px_276px_minmax(0,1fr)_330px] max-xl:grid-cols-[268px_minmax(0,1fr)] max-lg:grid-cols-1 xl:h-screen">
-      <aside class="h-screen border-r border-slate-800 bg-slate-950 text-white max-xl:hidden" aria-label="全站導覽">
-        <div class="flex h-full min-h-0 flex-col p-5">
-          <RouterLink class="inline-flex items-center gap-3 text-white no-underline" to="/">
-            <span class="grid size-10 place-items-center rounded-lg border border-cyan-300/30 bg-cyan-300/12 text-sm font-black text-cyan-200">AI</span>
-            <span>
-              <strong class="block text-lg font-black">AI 台股助理</strong>
-              <span class="text-xs font-bold uppercase tracking-[.16em] text-slate-500">Market OS</span>
-            </span>
-          </RouterLink>
-
-          <nav class="mt-7 grid flex-1 content-start gap-5 overflow-y-auto pr-1 [scrollbar-width:thin]" aria-label="網站導覽">
-            <section v-for="section in sidebarSections" :key="section.title" class="grid gap-2">
-              <p class="m-0 text-[11px] font-black uppercase tracking-[.18em] text-cyan-200/80">{{ section.title }}</p>
-              <div class="grid gap-1">
-                <button
-                  v-for="item in section.items"
-                  :key="item.label"
-                  class="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-2 text-left text-sm font-bold text-slate-300 transition hover:border-cyan-300/25 hover:bg-white/6 hover:text-white"
-                  :class="isSidebarItemActive(item) ? 'border-cyan-300/25 bg-cyan-300/10 text-white' : ''"
-                  type="button"
-                  @click="handleSidebarItem(item)"
-                >
-                  <span>{{ item.label }}</span>
-                  <span v-if="item.badge" class="rounded-md border border-cyan-300/25 bg-cyan-300/10 px-1.5 py-0.5 text-[10px] font-black text-cyan-100">{{ item.badge }}</span>
-                </button>
-              </div>
-            </section>
-          </nav>
-
-          <div class="mt-5 rounded-lg border border-white/10 bg-white/6 p-4">
-            <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-200">SESSION</p>
-            <h2 class="m-0 mt-2 text-xl font-black">盤中工作台</h2>
-            <p class="m-0 mt-3 text-sm font-black text-slate-100">AI 盤中摘要</p>
-            <p class="m-0 mt-2 text-sm leading-6 text-slate-400">今天市場偏弱，電子與金融分歧。AI 已整理 3 個觀察重點。</p>
-            <div class="mt-4 grid grid-cols-2 gap-2">
-              <button class="h-10 rounded-lg border border-cyan-300/35 bg-cyan-300/10 text-sm font-black text-cyan-50 transition hover:bg-cyan-300/20" type="button" @click="createSessionWithQuestion('幫我整理今天盤中摘要')">
-                查看摘要
-              </button>
-              <button class="h-10 rounded-lg bg-cyan-300 text-sm font-black text-slate-950 transition hover:bg-cyan-200" type="button" @click="startNewChat">
-                AI 問盤
-              </button>
-            </div>
-          </div>
-        </div>
+      <aside class="h-screen max-xl:hidden" aria-label="全站導覽">
+        <AppSidebar embedded />
       </aside>
 
       <aside class="h-[calc(100vh-65px)] overflow-hidden border-r border-slate-200 bg-white max-lg:hidden xl:h-screen" aria-label="AI Chat 輔助面板">
@@ -297,34 +255,8 @@
     </div>
 
     <div v-if="isSidebarDrawerOpen" class="fixed inset-0 z-50 bg-slate-950/45 xl:hidden" @click.self="isSidebarDrawerOpen = false">
-      <aside class="h-full w-[min(320px,88vw)] overflow-y-auto bg-slate-950 p-5 text-white shadow-2xl">
-        <div class="flex items-center justify-between gap-3">
-          <RouterLink class="inline-flex items-center gap-3 text-white no-underline" to="/" @click="isSidebarDrawerOpen = false">
-            <span class="grid size-10 place-items-center rounded-lg border border-cyan-300/30 bg-cyan-300/12 text-sm font-black text-cyan-200">AI</span>
-            <span>
-              <strong class="block text-lg font-black">AI 台股助理</strong>
-              <span class="text-xs font-bold uppercase tracking-[.16em] text-slate-500">Market OS</span>
-            </span>
-          </RouterLink>
-          <button class="grid size-9 place-items-center rounded-lg border border-white/10 bg-white/6 font-black text-slate-200" type="button" @click="isSidebarDrawerOpen = false" aria-label="關閉全站導覽">
-            ×
-          </button>
-        </div>
-        <nav class="mt-7 grid gap-5" aria-label="行動版網站導覽">
-          <section v-for="section in sidebarSections" :key="section.title" class="grid gap-2">
-            <p class="m-0 text-[11px] font-black uppercase tracking-[.18em] text-cyan-200/80">{{ section.title }}</p>
-            <button
-              v-for="item in section.items"
-              :key="item.label"
-              class="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-2 text-left text-sm font-bold text-slate-300 transition hover:border-cyan-300/25 hover:bg-white/6 hover:text-white"
-              type="button"
-              @click="handleSidebarItem(item)"
-            >
-              <span>{{ item.label }}</span>
-              <span v-if="item.badge" class="rounded-md border border-cyan-300/25 bg-cyan-300/10 px-1.5 py-0.5 text-[10px] font-black text-cyan-100">{{ item.badge }}</span>
-            </button>
-          </section>
-        </nav>
+      <aside class="h-full w-[min(320px,88vw)] overflow-y-auto bg-slate-950 shadow-2xl">
+        <AppSidebar embedded />
       </aside>
     </div>
 
@@ -414,6 +346,7 @@
 <script setup>
 import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppSidebar from '../components/AppSidebar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -493,43 +426,6 @@ const personalContext = {
     { label: '偏好', value: '待設定' },
   ],
 }
-
-const sidebarSections = [
-  {
-    title: '總覽',
-    items: [
-      { label: '總覽儀表板', to: '/' },
-    ],
-  },
-  {
-    title: '市場觀察',
-    items: [
-      { label: '大盤行情', question: '幫我整理今天台股大盤行情', badge: 'AI' },
-      { label: '股票詳情', to: '/stocks/2330' },
-      { label: '類股 / 題材', to: '/sectors' },
-      { label: '股票雷達', question: '幫我找出最近量增價漲的股票' },
-      { label: '漲跌排行', question: '今天台股漲跌排行有哪些重點？' },
-      { label: '法人籌碼', question: '今天法人籌碼有哪些異常？' },
-      { label: '新聞摘要', question: '最近台股有哪些重要新聞？' },
-    ],
-  },
-  {
-    title: 'AI 助理',
-    items: [
-      { label: 'AI 問盤', to: '/chat', badge: '核心' },
-      { label: '風險檢查', question: '幫我檢查目前觀察清單有哪些風險' },
-      { label: 'AI 每日摘要', question: '幫我產生今天的 AI 每日摘要' },
-      { label: '對話紀錄', panel: 'history' },
-    ],
-  },
-  {
-    title: '我的追蹤',
-    items: [
-      { label: '自選股', question: '我的自選股今天有哪些異常？' },
-      { label: '偏好設定', question: '我想設定投資偏好，請引導我' },
-    ],
-  },
-]
 
 const analysisCategories = [
   {
@@ -740,27 +636,6 @@ function deleteSession(id) {
 function selectStockContext(stock) {
   rightPanel.value = { kind: 'stock', data: stock }
   isInfoDrawerOpen.value = false
-}
-
-function handleSidebarItem(item) {
-  isSidebarDrawerOpen.value = false
-  if (item.panel) {
-    activeAuxPanel.value = item.panel
-    isAuxDrawerOpen.value = true
-    return
-  }
-  if (item.question) {
-    createSessionWithQuestion(item.question)
-    return
-  }
-  if (item.to) {
-    router.push(item.to)
-  }
-}
-
-function isSidebarItemActive(item) {
-  if (!item.to) return false
-  return route.path === item.to || (item.to === '/chat' && route.path.startsWith('/chat'))
 }
 
 function askCategoryQuestion(category) {

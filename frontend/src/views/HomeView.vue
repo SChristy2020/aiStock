@@ -1,58 +1,7 @@
 <template>
   <main class="min-h-screen bg-[#f4f7fb] text-slate-950">
     <div class="min-h-screen">
-      <aside class="fixed inset-y-0 left-0 z-40 w-[300px] border-r border-slate-200 bg-slate-950 text-white max-xl:relative max-xl:inset-auto max-xl:w-auto max-xl:border-b max-xl:border-r-0">
-        <div class="flex h-full min-h-0 flex-col p-5 max-xl:h-auto">
-          <RouterLink class="inline-flex items-center gap-3 text-white no-underline" to="/">
-            <span class="grid size-10 place-items-center rounded-lg border border-cyan-300/30 bg-cyan-300/12 text-sm font-black text-cyan-200">AI</span>
-            <span>
-              <strong class="block text-lg font-black">AI 台股助理</strong>
-              <span class="text-xs font-bold uppercase tracking-[.16em] text-slate-500">Market OS</span>
-            </span>
-          </RouterLink>
-
-          <nav class="mt-7 grid flex-1 content-start gap-5 overflow-y-auto pr-1 [scrollbar-width:thin] max-xl:grid-cols-2 max-xl:overflow-visible max-xl:pr-0 max-md:grid-cols-1" aria-label="網站導覽">
-            <section v-for="section in sidebarSections" :key="section.title" class="grid gap-2">
-              <p class="m-0 text-[11px] font-black uppercase tracking-[.18em] text-cyan-200/80">{{ section.title }}</p>
-              <div class="grid gap-1">
-                <button
-                  v-for="item in section.items"
-                  :key="item.label"
-                  class="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-2 text-left text-sm font-bold text-slate-300 transition hover:border-cyan-300/25 hover:bg-white/6 hover:text-white"
-                  type="button"
-                  @click="handleSidebarItem(item)"
-                >
-                  <span>{{ item.label }}</span>
-                  <span v-if="item.badge" class="rounded-md border border-cyan-300/25 bg-cyan-300/10 px-1.5 py-0.5 text-[10px] font-black text-cyan-100">{{ item.badge }}</span>
-                </button>
-              </div>
-            </section>
-          </nav>
-
-          <div class="mt-5 rounded-lg border border-white/10 bg-white/6 p-4">
-            <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-200">SESSION</p>
-            <h2 class="m-0 mt-2 text-xl font-black">盤中工作台</h2>
-            <p class="m-0 mt-3 text-sm font-black text-slate-100">AI 盤中摘要</p>
-            <p class="m-0 mt-2 text-sm leading-6 text-slate-400">今天市場偏弱，電子與金融分歧。AI 已整理 3 個觀察重點。</p>
-            <div class="mt-4 grid grid-cols-2 gap-2">
-              <button
-                class="h-10 rounded-lg border border-cyan-300/35 bg-cyan-300/10 text-sm font-black text-cyan-50 transition hover:bg-cyan-300/20"
-                type="button"
-                @click="showIntradaySummary()"
-              >
-                查看摘要
-              </button>
-              <button
-                class="h-10 rounded-lg bg-cyan-300 text-sm font-black text-slate-950 transition hover:bg-cyan-200"
-                type="button"
-                @click="goToChat()"
-              >
-                AI 問盤
-              </button>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <AppSidebar />
 
       <section class="min-w-0 xl:ml-[300px]">
         <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
@@ -83,7 +32,7 @@
         </header>
 
         <div class="mx-auto w-[min(1500px,calc(100%_-_32px))] py-5">
-          <section id="dashboard" class="grid grid-cols-[minmax(0,1fr)_310px] items-start gap-4 max-lg:grid-cols-1">
+          <section id="market-overview" class="grid grid-cols-[minmax(0,1fr)_310px] items-start gap-4 max-lg:grid-cols-1">
             <div>
               <p class="m-0 text-xs font-black uppercase tracking-[.18em] text-cyan-700">Dashboard</p>
               <h1 class="m-0 mt-2 text-4xl font-black tracking-normal text-slate-950 max-sm:text-3xl">台股即時儀表板</h1>
@@ -96,7 +45,7 @@
             </div>
           </section>
 
-          <section id="market" class="mt-5 grid grid-cols-6 gap-3 max-2xl:grid-cols-3 max-md:grid-cols-2 max-sm:grid-cols-1">
+          <section class="mt-5 grid grid-cols-6 gap-3 max-2xl:grid-cols-3 max-md:grid-cols-2 max-sm:grid-cols-1">
             <article
               v-for="item in dashboardStats"
               :key="item.label"
@@ -129,7 +78,7 @@
             </div>
           </section>
 
-          <section class="mt-5 grid grid-cols-[minmax(0,1.05fr)_minmax(280px,.72fr)_minmax(280px,.72fr)] items-stretch gap-4 max-2xl:grid-cols-[minmax(0,1fr)_minmax(320px,.8fr)] max-lg:grid-cols-1">
+          <section id="market-pulse" class="mt-5 grid grid-cols-[minmax(0,1.05fr)_minmax(280px,.72fr)_minmax(280px,.72fr)] items-stretch gap-4 max-2xl:grid-cols-[minmax(0,1fr)_minmax(320px,.8fr)] max-lg:grid-cols-1">
             <article class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm max-2xl:col-span-2 max-lg:col-span-1">
               <div class="flex items-start justify-between gap-3">
                 <div>
@@ -189,7 +138,7 @@
             </article>
           </section>
 
-          <section id="sectors" class="mt-7">
+          <section id="sector-preview" class="mt-7">
             <div class="mb-3 flex items-end justify-between gap-4 max-sm:block">
               <div>
                 <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">Sector Heatmap</p>
@@ -231,7 +180,7 @@
             </div>
           </section>
 
-          <section id="rankings" class="mt-7 grid grid-cols-[minmax(0,1fr)_360px] gap-4 max-xl:grid-cols-1">
+          <section id="stock-radar" class="mt-7 grid grid-cols-[minmax(0,1fr)_360px] gap-4 max-xl:grid-cols-1">
             <div>
               <div class="mb-3 flex items-end justify-between gap-4 max-md:block">
                 <div>
@@ -326,9 +275,12 @@
             </div>
 
             <aside class="grid content-start gap-4">
-              <article id="watchlist" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+              <article id="watchlist-preview" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
                 <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">Watchlist</p>
-                <h2 class="m-0 mt-2 text-2xl font-black">焦點清單</h2>
+                <div class="mt-2 flex items-end justify-between gap-3">
+                  <h2 class="m-0 text-2xl font-black">焦點清單</h2>
+                  <RouterLink class="text-sm font-black text-cyan-700 no-underline hover:text-cyan-900" to="/watchlist">前往 Watchlist</RouterLink>
+                </div>
                 <div class="mt-4 grid gap-2">
                   <button
                     v-for="stock in focusStocks"
@@ -346,9 +298,12 @@
                 </div>
               </article>
 
-              <article id="topics" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+              <article id="topic-preview" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
                 <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-cyan-700">Theme Monitor</p>
-                <h2 class="m-0 mt-2 text-2xl font-black">題材監控</h2>
+                <div class="mt-2 flex items-end justify-between gap-3">
+                  <h2 class="m-0 text-2xl font-black">題材監控</h2>
+                  <RouterLink class="text-sm font-black text-cyan-700 no-underline hover:text-cyan-900" to="/news">前往 News</RouterLink>
+                </div>
                 <div class="mt-4 flex flex-wrap gap-2">
                   <button
                     v-for="topic in topTopics"
@@ -372,6 +327,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AppSidebar from '../components/AppSidebar.vue'
 import TaiexTrendChart from '../components/home/TaiexTrendChart.vue'
 
 const router = useRouter()
@@ -379,43 +335,6 @@ const searchText = ref('')
 const selectedTab = ref('gainers')
 const updatedAt = ref(new Date())
 const dataSource = ref('本地預設資料')
-
-const sidebarSections = [
-  {
-    title: '總覽',
-    items: [
-      { label: '總覽儀表板', hash: '#dashboard' },
-    ],
-  },
-  {
-    title: '市場觀察',
-    items: [
-      { label: '大盤行情', hash: '#market' },
-      { label: '股票詳情', to: { name: 'stock-detail', params: { symbol: '2330' } } },
-      { label: '類股 / 題材', to: { name: 'sector-topic' } },
-      { label: '股票雷達', hash: '#rankings', tab: 'aiHeat' },
-      { label: '漲跌排行', hash: '#rankings', tab: 'gainers' },
-      { label: '法人籌碼', hash: '#rankings', tab: 'foreign' },
-      { label: '新聞摘要', hash: '#topics' },
-    ],
-  },
-  {
-    title: 'AI 助理',
-    items: [
-      { label: 'AI 問盤', chatPrompt: '請幫我整理今天台股市場重點', badge: 'AI' },
-      { label: '風險檢查', chatPrompt: '請幫我檢查目前自選股與市場盤勢的主要風險' },
-      { label: 'AI 每日摘要', chatPrompt: '請產生今天台股每日摘要，包含大盤、類股、個股與風險提醒' },
-      { label: '對話紀錄', to: { name: 'chat', query: { view: 'history' } } },
-    ],
-  },
-  {
-    title: '我的追蹤',
-    items: [
-      { label: '自選股', hash: '#watchlist' },
-      { label: '偏好設定', chatPrompt: '我想設定我的投資偏好，請引導我選擇風險承受度、投資風格與偏好產業' },
-    ],
-  },
-]
 
 const quickPrompts = [
   '請整理今天台股市場重點',
@@ -694,33 +613,6 @@ async function fetchHomeData() {
 function goToChat(text) {
   const query = text || '請幫我整理今天台股市場重點'
   router.push({ name: 'chat', query: { q: query } })
-}
-
-function handleSidebarItem(item) {
-  if (item.tab) {
-    selectedTab.value = item.tab
-  }
-
-  if (item.to) {
-    router.push(item.to)
-    return
-  }
-
-  if (item.chatPrompt) {
-    goToChat(item.chatPrompt)
-    return
-  }
-
-  if (item.hash) {
-    scrollToSection(item.hash)
-  }
-}
-
-function scrollToSection(hash) {
-  const target = document.querySelector(hash)
-  if (!target) return
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  window.history.replaceState(null, '', hash)
 }
 
 function showIntradaySummary() {
