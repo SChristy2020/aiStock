@@ -1,10 +1,10 @@
-from datetime import datetime, timedelta, timezone
-
-TAIPEI_TZ = timezone(timedelta(hours=8))
+from app.data.mock_stock_data import MARKET_SNAPSHOT
 
 
 def get_market_snapshot() -> dict[str, str]:
     return {
-        "market": "TW Market",
-        "updatedAt": datetime.now(TAIPEI_TZ).strftime("%Y-%m-%d %H:%M"),
+        "market": MARKET_SNAPSHOT.market,
+        "updatedAt": MARKET_SNAPSHOT.updated_at,
+        "headline": MARKET_SNAPSHOT.headline,
+        "breadth": MARKET_SNAPSHOT.breadth,
     }

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import Any
 
 from app.schemas.common import StructuredSection, UsedContext
 
@@ -14,6 +15,7 @@ class ContextPacket:
     question: str
     used_context: UsedContext
     facts: list[str] = field(default_factory=list)
+    structured_data: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

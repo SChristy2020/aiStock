@@ -14,7 +14,7 @@ class MockChatProvider(BaseChatProvider):
         ]
         answer = (
             f"這是一個以 {payload.intent.label} 為主的 mock 回答。"
-            "目前已經走過 intent router、context builder、prompt composer 與 provider 抽象層，"
+            "目前已經走過 intent router、context builder、prompt composer 與 provider 抽象層，並帶入 schema 化的站內 mock data，"
             "後續可直接替換為真實模型供應商。"
         )
         return ProviderOutput(answer=answer, sections=sections, follow_ups=payload.follow_ups)

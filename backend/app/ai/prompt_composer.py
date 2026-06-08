@@ -1,3 +1,5 @@
+import json
+
 from app.ai.templates.market_summary import build_market_follow_ups, build_market_sections
 from app.ai.templates.news_impact import build_news_follow_ups, build_news_sections
 from app.ai.templates.sector_analysis import build_sector_follow_ups, build_sector_sections
@@ -8,7 +10,15 @@ from app.ai.types import ContextPacket, IntentResult, PromptPayload
 
 def compose_prompt(intent: IntentResult, context: ContextPacket) -> PromptPayload:
     sections, follow_ups = _sections_for_intent(intent.key)
-    prompt_text = "\n".join([f"[{intent.label}] {context.question}", *context.facts])
+    structured_block = json.dumps(context.structured_data, ensure_ascii=False, indent=2)
+    prompt_text = "\n".join(
+        [
+            f"[{intent.label}] {context.question}",
+            *context.facts,
+            "[structured_data]",
+            structured_block,
+        ]
+    )
     return PromptPayload(
         intent=intent,
         context=context,
