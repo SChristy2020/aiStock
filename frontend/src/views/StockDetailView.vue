@@ -184,6 +184,7 @@ import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
 import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { addWatchlistStock } from '../lib/watchlistStorage'
 
 const props = defineProps({
   symbol: {
@@ -374,7 +375,18 @@ function rangeLimit(range) {
 }
 
 function addToWatchlist() {
-  window.alert(`${props.symbol} 已加入自選清單`)
+  const result = addWatchlistStock({
+    symbol: props.symbol,
+    name: detail.value.name || props.symbol,
+    industry: profile.value.industry || '觀察中',
+    price: quote.value.price || '-',
+    changePercent: quote.value.changePercent || quote.value.change || '0.0%',
+    thesis: `${detail.value.name || props.symbol} 已從個股頁加入自選，後續可搭配行情、新聞與 AI 分析持續追蹤。`,
+    trigger: `留意 ${props.symbol} 是否延續目前的價格與量能結構`,
+    signal: detail.value.aiAnalysis?.rating || '觀察中',
+  })
+  window.dispatchEvent(new CustomEvent('watchlist-updated'))
+  window.alert(result.added ? `${props.symbol} 已加入自選清單` : `${props.symbol} 已經在自選清單中`)
 }
 
 function askAi(kind) {

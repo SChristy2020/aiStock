@@ -187,20 +187,14 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
 import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { mergeWatchlistStocks } from '../lib/watchlistStorage'
 
 const router = useRouter()
-
-const summaryCards = [
-  { label: '追蹤標的', value: '12 檔', note: '半導體與伺服器族群占比最高' },
-  { label: '分類數量', value: '4 組', note: '研究邏輯已分層管理' },
-  { label: '今日異動', value: '5 檔', note: '量價條件觸發觀察名單' },
-  { label: '風險提示', value: '2 則', note: '短線追價與財報前波動' },
-]
 
 const deskSignals = [
   { title: 'AI 伺服器鏈仍是主軸', metric: '動能偏強', body: '核心標的仍維持強勢結構，但短線漲幅擴大，追蹤重點轉向量縮守穩與法人續買。' },
@@ -230,14 +224,31 @@ const categoryNotes = [
   { title: '觀察中', body: '用來放還沒達成進場條件的標的，讓研究與執行分開，避免情緒性追價。' },
 ]
 
-const categories = ref(['全部', 'AI 核心', '高殖利率', '景氣循環', '觀察中'])
-const watchlistStocks = ref(seededStocks)
+const baseCategories = ['全部', 'AI 核心', '高殖利率', '景氣循環', '觀察中']
+const categories = ref(baseCategories)
+const watchlistStocks = ref([])
 const activeCategory = ref('全部')
 const newCategoryName = ref('')
+
+const summaryCards = computed(() => [
+  { label: '追蹤標的', value: `${watchlistStocks.value.length} 檔`, note: '整合預設清單與手動加入標的' },
+  { label: '分類數量', value: `${Math.max(categories.value.length - 1, 0)} 組`, note: '研究邏輯已分層管理' },
+  { label: '今日異動', value: `${Math.min(watchlistStocks.value.length, 5)} 檔`, note: '優先追蹤具條件觸發的標的' },
+  { label: '風險提示', value: '2 則', note: '短線追價與財報前波動' },
+])
 
 const filteredStocks = computed(() => {
   if (activeCategory.value === '全部') return watchlistStocks.value
   return watchlistStocks.value.filter((stock) => stock.category === activeCategory.value)
+})
+
+onMounted(() => {
+  syncWatchlistStocks()
+  window.addEventListener('watchlist-updated', syncWatchlistStocks)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('watchlist-updated', syncWatchlistStocks)
 })
 
 function createCategory() {
@@ -251,6 +262,15 @@ function createCategory() {
   categories.value.push(newCategoryName.value)
   activeCategory.value = newCategoryName.value
   newCategoryName.value = ''
+}
+
+function syncWatchlistStocks() {
+  watchlistStocks.value = mergeWatchlistStocks(seededStocks)
+  const nextCategories = new Set(baseCategories)
+  for (const stock of watchlistStocks.value) {
+    if (stock.category) nextCategories.add(stock.category)
+  }
+  categories.value = [...nextCategories]
 }
 
 function openPalette() {

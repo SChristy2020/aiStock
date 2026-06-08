@@ -26,37 +26,45 @@
           </header>
 
           <div class="stock-command-palette__results max-h-[62vh] overflow-y-auto p-2">
+            <p v-if="feedback" class="mx-2 mb-2 rounded-md border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-bold text-cyan-800">{{ feedback }}</p>
             <div v-if="loading" class="px-4 py-8 text-center font-bold text-slate-500">搜尋中...</div>
             <div v-else-if="results.length === 0" class="px-4 py-8 text-center font-bold text-slate-500">找不到符合的股票</div>
-            <button
+            <article
               v-for="(stock, index) in results"
               :key="stock.symbol"
-              class="stock-command-palette__item grid w-full grid-cols-[1fr_auto] gap-4 rounded-lg border px-4 py-3 text-left transition"
+              class="stock-command-palette__item rounded-lg border px-4 py-3 transition"
               :class="index === selectedIndex ? 'stock-command-palette__item--active border-cyan-400 bg-cyan-50' : 'border-transparent hover:border-slate-200 hover:bg-slate-50'"
-              type="button"
-              @click="viewStock(stock)"
               @mouseenter="selectedIndex = index"
             >
-              <span>
-                <span class="flex flex-wrap items-center gap-2">
-                  <strong class="stock-command-palette__primary text-lg font-black text-slate-950">{{ stock.symbol }} {{ stock.name }}</strong>
-                  <span class="stock-command-palette__badge rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-black text-slate-500">{{ stock.market || 'TWSE' }}</span>
-                  <span class="stock-command-palette__badge stock-command-palette__badge--accent rounded-md border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-xs font-black text-cyan-700">{{ stock.industry || '產業資料待補' }}</span>
+              <button class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 text-left max-sm:grid-cols-1" type="button" @click="viewStock(stock)">
+                <span class="min-w-0">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <strong class="stock-command-palette__primary text-xl leading-none font-black text-slate-950 max-sm:text-lg">{{ stock.symbol }}</strong>
+                    <strong class="stock-command-palette__primary text-xl leading-none font-black text-slate-950 max-sm:text-lg">{{ stock.name }}</strong>
+                    <span class="stock-command-palette__badge rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-black text-slate-500">{{ stock.market || 'TWSE' }}</span>
+                    <span class="stock-command-palette__badge stock-command-palette__badge--accent rounded-md border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-black text-cyan-700">{{ stock.industry || '產業資料待補' }}</span>
+                  </span>
+                  <span class="stock-command-palette__secondary mt-2 block truncate pr-4 text-sm font-semibold text-slate-500 max-sm:pr-0">{{ stock.companyName || stock.name }}</span>
                 </span>
-                <span class="stock-command-palette__secondary mt-1 block text-sm font-semibold text-slate-500">{{ stock.companyName || stock.name }}</span>
-              </span>
-              <span class="text-right">
-                <strong class="stock-command-palette__primary block font-black tabular-nums text-slate-950">{{ stock.price || '-' }}</strong>
-                <span class="mt-1 block text-sm font-black tabular-nums" :class="isDown(stock.changePercent) ? 'text-emerald-600' : 'text-rose-600'">
-                  {{ stock.change || '-' }} / {{ stock.changePercent || '-' }}
+                <span class="flex items-center gap-3 max-sm:justify-between">
+                <span class="min-w-[168px] text-right max-sm:min-w-0 max-sm:text-left">
+                  <strong class="stock-command-palette__primary block text-2xl leading-none font-black tabular-nums text-slate-950 max-sm:text-xl">{{ stock.price || '-' }}</strong>
+                  <span class="mt-1 block text-sm font-black tabular-nums" :class="isDown(stock.changePercent) ? 'text-emerald-600' : 'text-rose-600'">
+                    {{ stock.change || '-' }}
+                    <span class="text-slate-400">/</span>
+                    {{ stock.changePercent || '-' }}
+                  </span>
                 </span>
-              </span>
-              <span class="col-span-2 flex flex-wrap gap-2">
-                <span class="stock-command-palette__hint rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-600">Enter 查看詳情</span>
-                <span class="stock-command-palette__hint rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-600">AI 分析</span>
-                <span class="stock-command-palette__hint rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-600">加入自選</span>
-              </span>
-            </button>
+                <span class="flex items-center gap-2 max-sm:flex-wrap max-sm:justify-end">
+                  <button class="stock-command-palette__action rounded-md border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-black text-cyan-800 transition hover:border-cyan-300 hover:bg-cyan-100" type="button" @click.stop="askAi(stock)">AI 分析</button>
+                  <button class="stock-command-palette__action rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-700 transition hover:border-slate-300 hover:bg-slate-50" type="button" @click.stop="addToWatchlist(stock)">加入自選</button>
+                </span>
+                </span>
+              </button>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <span class="stock-command-palette__hint rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600">Enter 查看詳情</span>
+              </div>
+            </article>
           </div>
         </section>
       </div>
@@ -67,6 +75,8 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { addWatchlistStock } from '../lib/watchlistStorage'
 
 const router = useRouter()
 const isOpen = ref(false)
@@ -75,14 +85,16 @@ const results = ref([])
 const loading = ref(false)
 const selectedIndex = ref(0)
 const searchInput = ref(null)
+const feedback = ref('')
 let searchTimer = 0
 let abortController = null
+let feedbackTimer = 0
 
 const fallbackResults = [
-  { symbol: '2330', name: '台積電', companyName: '台灣積體電路製造股份有限公司', market: 'TWSE', industry: '半導體', price: '-', change: '-', changePercent: '-' },
-  { symbol: '2317', name: '鴻海', companyName: '鴻海精密工業股份有限公司', market: 'TWSE', industry: '電子零組件', price: '-', change: '-', changePercent: '-' },
-  { symbol: '2454', name: '聯發科', companyName: '聯發科技股份有限公司', market: 'TWSE', industry: '半導體', price: '-', change: '-', changePercent: '-' },
-  { symbol: '2308', name: '台達電', companyName: '台達電子工業股份有限公司', market: 'TWSE', industry: '電子零組件', price: '-', change: '-', changePercent: '-' },
+  { symbol: '2330', name: '台積電', companyName: '台灣積體電路製造股份有限公司', market: 'TWSE', industry: '半導體', price: '986.00', change: '+7.00', changePercent: '+0.72%' },
+  { symbol: '2317', name: '鴻海', companyName: '鴻海精密工業股份有限公司', market: 'TWSE', industry: '電子零組件', price: '214.50', change: '+2.50', changePercent: '+1.18%' },
+  { symbol: '2454', name: '聯發科', companyName: '聯發科技股份有限公司', market: 'TWSE', industry: '半導體', price: '1,295.00', change: '+15.00', changePercent: '+1.17%' },
+  { symbol: '2308', name: '台達電', companyName: '台達電子工業股份有限公司', market: 'TWSE', industry: '電子零組件', price: '402.50', change: '-3.50', changePercent: '-0.86%' },
 ]
 
 watch(query, () => {
@@ -100,6 +112,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
   window.removeEventListener('open-stock-command-palette', openPalette)
   window.clearTimeout(searchTimer)
+  window.clearTimeout(feedbackTimer)
   abortController?.abort()
 })
 
@@ -172,6 +185,37 @@ function chooseSelected() {
 function viewStock(stock) {
   closePalette()
   router.push({ name: 'stock-detail', params: { symbol: stock.symbol } })
+}
+
+function askAi(stock) {
+  closePalette()
+  router.push(buildChatRouteLocation({
+    question: `請根據 ${stock.symbol} ${stock.name} 的行情、產業、新聞與風險，整理目前投資觀察重點。`,
+    pageType: 'stock',
+    entityType: 'stock',
+    entityId: stock.symbol,
+    sourceView: 'StockCommandPalette',
+    selectedSymbols: [stock.symbol],
+  }))
+}
+
+function addToWatchlist(stock) {
+  const result = addWatchlistStock(stock)
+  if (result.added) {
+    setFeedback(`${stock.symbol} ${stock.name} 已加入自選股`)
+    window.dispatchEvent(new CustomEvent('watchlist-updated'))
+    return
+  }
+
+  setFeedback(result.reason === 'duplicate' ? `${stock.symbol} 已經在自選股裡` : '加入自選失敗')
+}
+
+function setFeedback(message) {
+  feedback.value = message
+  window.clearTimeout(feedbackTimer)
+  feedbackTimer = window.setTimeout(() => {
+    feedback.value = ''
+  }, 2200)
 }
 
 function isDown(value) {
