@@ -6,6 +6,6 @@ from app.schemas.chat import ChatRequest, ChatResponse
 router = APIRouter(tags=["chat"])
 
 
-@router.post("/api/chat", response_model=ChatResponse)
-def create_chat(request: ChatRequest) -> ChatResponse:
+@router.post("/api/ai/chat", response_model=ChatResponse)
+def create_ai_chat(request: ChatRequest) -> ChatResponse:
     return create_chat_response(request)

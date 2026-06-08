@@ -830,7 +830,10 @@ function buildApiPayload(session, question, context) {
 
   return {
     question,
+    message: question,
     sessionId: session.id,
+    userId: 'demo-user',
+    symbol: requestContext.entityContext?.symbol || null,
     ...requestContext,
   }
 }

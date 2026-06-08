@@ -13,4 +13,4 @@ def create_chat_response(request: ChatRequest) -> ChatResponse:
     context = build_context(request, intent)
     prompt_payload = compose_prompt(intent, context)
     provider_output = provider.generate(prompt_payload)
-    return format_chat_response(context, provider_output)
+    return format_chat_response(intent, context, provider_output)

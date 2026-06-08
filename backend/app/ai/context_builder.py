@@ -24,7 +24,7 @@ def build_context(request: ChatRequest, intent: IntentResult) -> ContextPacket:
     )
 
     market_snapshot = get_market_snapshot()
-    user_id = request.sessionId or "guest"
+    user_id = request.userId or request.sessionId or "guest"
     user_preferences = preferences_repository.get_preferences(user_id)
 
     stock_symbol = request.entityContext.symbol if request.entityContext and request.entityContext.symbol else used_context.entity_id

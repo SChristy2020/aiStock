@@ -249,15 +249,6 @@ def stock_detail(symbol: str):
     }
     return payload
 
-
-@app.post("/api/chat-legacy")
-def create_chat_legacy(request: dict[str, Any]):
-    return {
-        "question": request.get("question", "") if isinstance(request, dict) else "",
-        "answer": "AI 分析服務已收到你的問題。下一步可串接 LLM，並把即時行情、新聞與財報資料一起送進上下文。",
-    }
-
-
 def build_stock_detail_payload(symbol: str) -> dict[str, Any]:
     stocks = normalize_stocks(fetch_twse_json("/exchangeReport/STOCK_DAY_ALL"))
     stock = next((item for item in stocks if item["symbol"] == symbol), None)

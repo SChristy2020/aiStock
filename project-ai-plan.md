@@ -1377,23 +1377,23 @@ POST /api/ai/chat
 Request 建議包含：
 
 ```text
-[ ] sessionId
-[ ] message
-[ ] pageContext
-[ ] symbol
-[ ] userId
+[x] sessionId
+[x] message
+[x] pageContext
+[x] symbol
+[x] userId
 ```
 
 Response 建議包含：
 
 ```text
-[ ] intent
-[ ] answer
-[ ] dataTime
-[ ] sources
-[ ] cards
-[ ] followUpQuestions
-[ ] disclaimer
+[x] intent
+[x] answer
+[x] dataTime
+[x] sources
+[x] cards
+[x] followUpQuestions
+[x] disclaimer
 ```
 
 這支 API 後續會串接 Intent Router、Context Builder、Prompt Composer 與 LLM Response Generator。
