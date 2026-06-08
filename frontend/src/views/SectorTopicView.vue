@@ -161,7 +161,7 @@ import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
 import SectionHeader from '../components/home/SectionHeader.vue'
 import { clamp, fallbackRelatedNews, formatPercent, normalizeSectors, normalizeTopics } from '../lib/sectorTopicData'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 
 const props = defineProps({
   sectorName: {
@@ -171,6 +171,7 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 const sectors = ref([])
 const topics = ref([])
 const rankings = ref({})
@@ -325,13 +326,14 @@ function openTopic(topic) {
 }
 
 function askQuestion(prompt) {
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: prompt,
     pageType: 'sector',
     entityType: 'sector',
     entityId: activeSector.name,
     sourceView: 'SectorTopicView',
     selectedSymbols: activeSector.stocks?.map((stock) => stock.symbol) || [],
-  }))
+    currentSector: activeSector.name,
+  })
 }
 </script>

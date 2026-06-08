@@ -183,7 +183,7 @@ import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 import { addWatchlistStock } from '../lib/watchlistStorage'
 
 const props = defineProps({
@@ -194,6 +194,7 @@ const props = defineProps({
 })
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 const loading = ref(true)
 const detail = ref({})
 const activeTab = ref('overview')
@@ -395,14 +396,22 @@ function askAi(kind) {
     move: `請解釋 ${props.symbol} ${detail.value.name || ''} 今天漲跌的可能原因，並標示資料時間。`,
     fundamental: `請整理 ${props.symbol} ${detail.value.name || ''} 的基本面重點，包含產業、股本、財務摘要與需要追蹤的風險。`,
   }
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: prompts[kind] || prompts.analysis,
     pageType: 'stock',
     entityType: 'stock',
     entityId: props.symbol,
     sourceView: 'StockDetailView',
     selectedSymbols: [props.symbol],
-  }))
+    entityContext: {
+      symbol: props.symbol,
+      name: detail.value.name || props.symbol,
+      details: {
+        industry: profile.value.industry || '',
+      },
+    },
+    currentStock: props.symbol,
+  })
 }
 
 function fallbackDetail(symbol) {

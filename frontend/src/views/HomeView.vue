@@ -332,9 +332,10 @@ import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
 import TaiexTrendChart from '../components/home/TaiexTrendChart.vue'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 const searchText = ref('')
 const selectedTab = ref('gainers')
 const updatedAt = ref(new Date())
@@ -616,13 +617,13 @@ async function fetchHomeData() {
 
 function goToChat(text) {
   const query = text || '請幫我整理今天台股市場重點'
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: query,
     pageType: 'dashboard',
     entityType: 'market',
     entityId: 'tw-market',
     sourceView: 'HomeView',
-  }))
+  })
 }
 
 function openStockSearch() {

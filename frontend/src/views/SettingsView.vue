@@ -77,9 +77,10 @@
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 
 const preferences = [
   { label: '投資風格', value: '成長 + 波段', note: '偏好有題材延續與趨勢結構的股票。' },
@@ -100,9 +101,15 @@ const notifications = [
 ]
 
 function goToChat(query) {
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: query,
+    pageType: 'settings',
     sourceView: 'SettingsView',
-  }))
+    userPreferences: {
+      preferences,
+      aiSettings,
+      notifications,
+    },
+  })
 }
 </script>

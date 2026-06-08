@@ -191,10 +191,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 import { mergeWatchlistStocks } from '../lib/watchlistStorage'
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 
 const deskSignals = [
   { title: 'AI 伺服器鏈仍是主軸', metric: '動能偏強', body: '核心標的仍維持強勢結構，但短線漲幅擴大，追蹤重點轉向量縮守穩與法人續買。' },
@@ -282,13 +283,15 @@ function viewStock(symbol) {
 }
 
 function goToChat(query) {
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: query,
     pageType: 'watchlist',
     entityType: 'watchlist',
     entityId: 'default-watchlist',
     sourceView: 'WatchlistView',
-  }))
+    watchlistIds: ['default-watchlist'],
+    selectedWatchlist: 'default-watchlist',
+  })
 }
 </script>
 

@@ -1290,18 +1290,18 @@ MVP 可以先使用假資料或固定 JSON，不一定要馬上串接真實 API�
 股票詳情頁第一版先做成「投資儀表板」，不要一開始做成複雜的完整金融終端。
 
 ```text
-[ ] 顯示股票代號
-[ ] 顯示股票名稱
-[ ] 顯示公司全名
-[ ] 顯示市場別
-[ ] 顯示產業別
-[ ] 顯示最新價
-[ ] 顯示漲跌幅
-[ ] 顯示成交量
-[ ] 顯示開盤、最高、最低、昨收
-[ ] 顯示資料時間
-[ ] 加入「AI 分析這檔股票」按鈕
-[ ] 加入「加入自選股」按鈕
+[x] 顯示股票代號
+[x] 顯示股票名稱
+[x] 顯示公司全名
+[x] 顯示市場別
+[x] 顯示產業別
+[x] 顯示最新價
+[x] 顯示漲跌幅
+[x] 顯示成交量
+[x] 顯示開盤、最高、最低、昨收
+[x] 顯示資料時間
+[x] 加入「AI 分析這檔股票」按鈕
+[x] 加入「加入自選股」按鈕
 ```
 
 此頁 MVP 先完成「概覽」即可，財務、籌碼、技術、新聞可以先以摘要或假資料呈現。
@@ -1313,14 +1313,14 @@ MVP 可以先使用假資料或固定 JSON，不一定要馬上串接真實 API�
 AI Chat 是整個產品核心，需要先完成基本互動畫面。
 
 ```text
-[ ] 建立 AI 對話主區
-[ ] 建立使用者輸入框
-[ ] 建立 AI 回答區塊
-[ ] 建立對話紀錄區
-[ ] 建立右側股票資訊面板
-[ ] 支援股票卡片顯示
-[ ] 支援資料來源顯示
-[ ] 支援後續追問建議
+[x] 建立 AI 對話主區
+[x] 建立使用者輸入框
+[x] 建立 AI 回答區塊
+[x] 建立對話紀錄區
+[x] 建立右側股票資訊面板
+[x] 支援股票卡片顯示
+[x] 支援資料來源顯示
+[x] 支援後續追問建議
 ```
 
 MVP 重點不是視覺華麗，而是要能完成：使用者輸入問題、AI 回答、顯示股票資訊、標示資料時間與資料來源。
@@ -1334,24 +1334,24 @@ AI Context Store 是讓各頁面可以把目前上下文帶入 AI Chat 的關鍵
 建議狀態欄位：
 
 ```text
-[ ] currentPage
-[ ] currentStock
-[ ] currentSector
-[ ] currentTopic
-[ ] currentNews
-[ ] selectedWatchlist
-[ ] userPreferences
-[ ] recentPrompt
+[x] currentPage
+[x] currentStock
+[x] currentSector
+[x] currentTopic
+[x] currentNews
+[x] selectedWatchlist
+[x] userPreferences
+[x] recentPrompt
 ```
 
 建議操作方法：
 
 ```text
-[ ] setCurrentStock(symbol)
-[ ] setCurrentSector(sectorName)
-[ ] setCurrentNews(newsId)
-[ ] openAIChatWithContext(context)
-[ ] clearAIContext()
+[x] setCurrentStock(symbol)
+[x] setCurrentSector(sectorName)
+[x] setCurrentNews(newsId)
+[x] openAIChatWithContext(context)
+[x] clearAIContext()
 ```
 
 使用範例：

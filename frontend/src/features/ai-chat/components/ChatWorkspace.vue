@@ -348,11 +348,13 @@ import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppSidebar from '../../../components/AppSidebar.vue'
 import { createChat } from '../api/chatApi'
+import { useAIContextStore } from '../composables/useAIContextStore'
 import { normalizeChatResponse } from '../mappers/chatResponseMapper'
 import { parseChatRouteQuery } from '../mappers/chatContextMapper'
 
 const route = useRoute()
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 const headerQuery = ref('')
 const chatDraft = ref('')
 const sessionFilter = ref('')
@@ -527,7 +529,8 @@ const searchSuggestions = computed(() => buildSuggestions(headerQuery.value, sea
 onMounted(() => {
   rightPanel.value = { kind: 'stock', data: stocks['2330'] }
   const { question, context } = parseChatRouteQuery(route.query)
-  routeChatContext.value = context
+  aiContextStore.syncFromRouteContext(context, question)
+  routeChatContext.value = aiContextStore.state.routeContext || context
   const entityId = context?.pageContext?.entityId
   if (entityId && stocks[entityId]) {
     rightPanel.value = { kind: 'stock', data: stocks[entityId] }
@@ -618,6 +621,9 @@ async function sendQuestionToSession(session, text, context) {
   session.type = mapIntentToSessionType(classifyInput(text).type)
   session.relatedSymbols = context.kind === 'stock' ? [context.data.symbol] : context.data.stocks?.map((stock) => stock.symbol) || []
   session.updatedAt = new Date().toISOString()
+  aiContextStore.setRecentPrompt(text)
+  if (context.kind === 'stock') aiContextStore.setCurrentStock(context.data.symbol)
+  if (context.kind === 'sector') aiContextStore.setCurrentSector(context.data.name)
   rightPanel.value = { kind: context.kind, data: context.data }
   isAnswering.value = true
 
@@ -665,6 +671,7 @@ function deleteSession(id) {
 }
 
 function selectStockContext(stock) {
+  aiContextStore.setCurrentStock(stock.symbol)
   rightPanel.value = { kind: 'stock', data: stock }
   isInfoDrawerOpen.value = false
 }
@@ -810,20 +817,21 @@ function followUpsFor(context) {
 }
 
 function buildApiPayload(session, question, context) {
-  const pageContext = routeChatContext.value?.pageContext || inferPageContextFromContext(context)
-  const uiContext = routeChatContext.value?.uiContext || {}
+  const requestContext = aiContextStore.buildRequestContext({
+    pageContext: routeChatContext.value?.pageContext || inferPageContextFromContext(context),
+    entityContext: inferEntityContext(context),
+    userContext: {
+      selectedSymbols: routeChatContext.value?.uiContext?.selectedSymbols || (context.kind === 'stock' ? [context.data.symbol] : context.data.stocks?.map((stock) => stock.symbol) || []),
+      selectedFilters: routeChatContext.value?.uiContext?.selectedFilters || [],
+      selectedNewsIds: routeChatContext.value?.uiContext?.selectedNewsIds || [],
+      watchlistIds: routeChatContext.value?.pageContext?.pageType === 'watchlist' ? ['default-watchlist'] : [],
+    },
+  })
 
   return {
     question,
     sessionId: session.id,
-    pageContext,
-    entityContext: inferEntityContext(context),
-    userContext: {
-      selectedSymbols: uiContext.selectedSymbols || (context.kind === 'stock' ? [context.data.symbol] : context.data.stocks?.map((stock) => stock.symbol) || []),
-      selectedFilters: uiContext.selectedFilters || [],
-      selectedNewsIds: uiContext.selectedNewsIds || [],
-      watchlistIds: pageContext?.pageType === 'watchlist' ? ['default-watchlist'] : [],
-    },
+    ...requestContext,
   }
 }
 

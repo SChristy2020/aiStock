@@ -32,9 +32,10 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from '../composables/useTheme'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 const searchText = ref('')
 const { isDark } = useTheme()
 const headerThemeClass = computed(() => (isDark.value ? 'border-slate-700/60 bg-slate-950/90' : 'border-slate-200 bg-white/90'))
@@ -42,13 +43,13 @@ const headerThemeClass = computed(() => (isDark.value ? 'border-slate-700/60 bg-
 function submitSearch() {
   const query = searchText.value.trim()
   if (!query) return
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: query,
     pageType: 'dashboard',
     entityType: 'market',
     entityId: 'tw-market',
     sourceView: 'DashboardHeader',
-  }))
+  })
   searchText.value = ''
 }
 

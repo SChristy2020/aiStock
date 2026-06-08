@@ -75,10 +75,11 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 import { addWatchlistStock } from '../lib/watchlistStorage'
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 const isOpen = ref(false)
 const query = ref('')
 const results = ref([])
@@ -189,14 +190,22 @@ function viewStock(stock) {
 
 function askAi(stock) {
   closePalette()
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: `請根據 ${stock.symbol} ${stock.name} 的行情、產業、新聞與風險，整理目前投資觀察重點。`,
     pageType: 'stock',
     entityType: 'stock',
     entityId: stock.symbol,
     sourceView: 'StockCommandPalette',
     selectedSymbols: [stock.symbol],
-  }))
+    entityContext: {
+      symbol: stock.symbol,
+      name: stock.name,
+      details: {
+        industry: stock.industry || '',
+      },
+    },
+    currentStock: stock.symbol,
+  })
 }
 
 function addToWatchlist(stock) {

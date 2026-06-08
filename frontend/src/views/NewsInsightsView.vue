@@ -104,9 +104,10 @@
 import { useRouter } from 'vue-router'
 import AppSidebar from '../components/AppSidebar.vue'
 import DashboardHeader from '../components/DashboardHeader.vue'
-import { buildChatRouteLocation } from '../features/ai-chat/mappers/chatContextMapper'
+import { useAIContextStore } from '../features/ai-chat/composables/useAIContextStore'
 
 const router = useRouter()
+const aiContextStore = useAIContextStore()
 
 const marketNews = [
   { source: '市場整理', time: '06/07 13:30', title: '電子權值震盪，AI 供應鏈維持人氣', summary: '大盤開高後震盪，資金沒有明顯撤出電子，但輪動速度變快，短線更適合題材選股。' },
@@ -130,13 +131,14 @@ const aiCards = [
 ]
 
 function goToChat(query) {
-  router.push(buildChatRouteLocation({
+  aiContextStore.openAIChatWithContext(router, {
     question: query,
     pageType: 'news',
     entityType: 'article',
     entityId: 'market-news',
     sourceView: 'NewsInsightsView',
-  }))
+    currentNews: 'market-news',
+  })
 }
 
 function viewStock(symbol) {
