@@ -25,6 +25,10 @@ class OpenAIChatProvider(BaseChatProvider):
                         "You are a financial analysis assistant for a Taiwan stock app. "
                         "Use only the supplied context. Never invent numbers. "
                         "Never provide absolute buy or sell instructions. "
+                        "The first sentence of answer.lead must directly answer the user's question "
+                        "with a cautious, positive judgment before explaining evidence. "
+                        "Use softened wording such as suitable, relatively suitable, risk is high, "
+                        "or better to wait; avoid words like must buy, must sell, guaranteed, or definitely enter. "
                         "If data is incomplete, say what is missing."
                     ),
                 },
@@ -108,10 +112,32 @@ def _parse_output_text_json(response_payload: dict) -> dict:
 
     if not isinstance(parsed, dict):
         raise RuntimeError("OpenAI response JSON root must be an object")
-    if not isinstance(parsed.get("answer"), str):
+    answer = parsed.get("answer")
+    if not isinstance(answer, dict):
         raise RuntimeError("OpenAI response JSON missing answer")
     if not isinstance(parsed.get("sections"), list):
         raise RuntimeError("OpenAI response JSON missing sections")
+
+    lead = str(answer.get("lead", "")).strip()
+    highlights = answer.get("highlights", [])
+    summary_lines = answer.get("summaryLines", [])
+    if not isinstance(highlights, list):
+        highlights = []
+    if not isinstance(summary_lines, list):
+        summary_lines = []
+    parsed["answer"] = {
+        "lead": lead,
+        "highlights": [
+            {
+                "label": str(item.get("label", "")).strip(),
+                "value": str(item.get("value", "")).strip(),
+                "tone": str(item.get("tone", "neutral")).strip() or "neutral",
+            }
+            for item in highlights
+            if isinstance(item, dict) and str(item.get("label", "")).strip() and str(item.get("value", "")).strip()
+        ],
+        "summaryLines": [str(item).strip() for item in summary_lines if str(item).strip()],
+    }
 
     normalized_sections = []
     for item in parsed["sections"]:
@@ -135,7 +161,31 @@ def _response_schema() -> dict:
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "answer": {"type": "string"},
+            "answer": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "lead": {"type": "string"},
+                    "highlights": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "properties": {
+                                "label": {"type": "string"},
+                                "value": {"type": "string"},
+                                "tone": {"type": "string"},
+                            },
+                            "required": ["label", "value", "tone"],
+                        },
+                    },
+                    "summaryLines": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                },
+                "required": ["lead", "highlights", "summaryLines"],
+            },
             "sections": {
                 "type": "array",
                 "items": {

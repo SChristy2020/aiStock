@@ -15,13 +15,18 @@ class MockChatProvider(BaseChatProvider):
             )
             for title in payload.sections
         ]
-        answer = (
-            f"目前這是 {payload.intent.label} 的 mock 回覆。"
-            "系統已經完成 intent router、context builder、prompt composer 與 provider 抽象層串接，"
-            "可用來驗證前後端流程與資料結構。"
-        )
         return ProviderOutput(
-            answer=answer,
+            answer={
+                "lead": f"目前較適合先把這題當作 {payload.intent.label} 情境觀察，後續再依正式資料判斷是否提高部位。",
+                "highlights": [
+                    {"label": "資料來源", "value": "mock provider", "tone": "neutral"},
+                    {"label": "流程狀態", "value": "schema 已串接", "tone": "positive"},
+                ],
+                "summaryLines": [
+                    "系統已經完成 intent router、context builder、prompt composer 與 provider 抽象層串接。",
+                    "目前可用來驗證前後端流程與資料結構。",
+                ],
+            },
             sections=sections,
             follow_ups=payload.follow_ups,
             provider_label="Mock chat provider",

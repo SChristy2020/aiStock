@@ -12,12 +12,18 @@ class FallbackChatProvider(BaseChatProvider):
             )
             for title in payload.sections
         ]
-        answer = (
-            "AI 服務目前暫時不可用，因此這次先不提供自動生成分析。"
-            "你仍可先參考目前頁面的股價、財務、籌碼、新聞與資料時間，再稍後重試。"
-        )
         return ProviderOutput(
-            answer=answer,
+            answer={
+                "lead": "AI 服務目前暫時不可用，因此這次先不提供自動生成分析。",
+                "highlights": [
+                    {"label": "目前狀態", "value": "服務暫時不可用", "tone": "warning"},
+                    {"label": "建議", "value": "先參考頁面既有資料", "tone": "neutral"},
+                ],
+                "summaryLines": [
+                    "你仍可先參考目前頁面的股價、財務、籌碼、新聞與資料時間。",
+                    "稍後可再重試一次 AI 分析。",
+                ],
+            },
             sections=sections,
             follow_ups=[
                 "稍後再試一次 AI 分析",

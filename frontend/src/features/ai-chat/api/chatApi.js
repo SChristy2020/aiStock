@@ -6,3 +6,10 @@ export async function createChat(payload) {
     body: JSON.stringify(payload),
   })
 }
+
+export async function fetchStockContext(symbol, { userId = 'demo-user' } = {}) {
+  const query = new URLSearchParams()
+  if (userId) query.set('userId', userId)
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  return requestJson(`/api/stocks/${encodeURIComponent(symbol)}/context${suffix}`)
+}

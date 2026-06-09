@@ -4,6 +4,7 @@ from app.repositories.user_preferences_repository import UserPreferencesReposito
 from app.schemas.common import SourceAttribution
 from app.schemas.stock import PeerStockQuote, StockContext, StockSectorContext
 from app.services.news_service import get_news_snapshot
+from app.services.official_stock_context_service import get_official_stock_context
 from app.services.stock_data_service import get_stock_snapshot, list_stock_snapshots
 from app.services.watchlist_service import get_watchlist_snapshot
 
@@ -17,13 +18,31 @@ def get_stock_context(
     watchlist_ids: list[str] | None = None,
     selected_news_ids: list[str] | None = None,
 ) -> StockContext | None:
+    user_preferences = preferences_repository.get_preferences(user_id or "guest")
+    effective_watchlist_ids = watchlist_ids or user_preferences.custom_watchlist_ids
+    watchlists = get_watchlist_snapshot(effective_watchlist_ids)
+    official_context = get_official_stock_context(symbol)
+    if official_context is not None:
+        news_items = get_news_snapshot(symbols=[official_context.symbol], selected_news_ids=selected_news_ids)
+        matched_watchlists = [watchlist for watchlist in watchlists if official_context.symbol in watchlist.symbols]
+        return official_context.model_copy(
+            update={
+                "news": news_items,
+                "sources": [
+                    *official_context.sources,
+                    SourceAttribution(label="Mock news snapshot", type="mock", detail=f"news:{len(news_items)}"),
+                    SourceAttribution(label="Mock watchlist snapshot", type="mock", detail=f"watchlists:{len(watchlists)}"),
+                ],
+                "is_in_watchlist": bool(matched_watchlists),
+                "watchlist_ids": [watchlist.id for watchlist in matched_watchlists],
+                "watchlist_names": [watchlist.name for watchlist in matched_watchlists],
+            }
+        )
+
     stock_snapshot = get_stock_snapshot(symbol)
     if stock_snapshot is None:
         return None
 
-    user_preferences = preferences_repository.get_preferences(user_id or "guest")
-    effective_watchlist_ids = watchlist_ids or user_preferences.custom_watchlist_ids
-    watchlists = get_watchlist_snapshot(effective_watchlist_ids)
     news_items = get_news_snapshot(symbols=[stock_snapshot.symbol], selected_news_ids=selected_news_ids)
 
     matched_watchlists = [watchlist for watchlist in watchlists if stock_snapshot.symbol in watchlist.symbols]

@@ -14,7 +14,11 @@ export function createChatRequestShape() {
 export function createChatResponseShape() {
   return {
     intent: null,
-    answer: '',
+    answer: {
+      lead: '',
+      highlights: [],
+      summaryLines: [],
+    },
     cards: [],
     sections: [],
     followUpQuestions: [],

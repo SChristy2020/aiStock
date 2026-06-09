@@ -54,6 +54,10 @@ def _guardrails_for_intent(intent_key: str) -> list[str]:
     base_guardrails = [
         "回答要引用可見的 context 與 structured_data，不要脫離上下文自由發揮。",
         "若沒有足夠資料，直接說明資料不足，不要假裝完整。",
+        "answer.lead 的第一句必須先正面回應使用者問題，再補充原因與資料依據。",
+        "若使用者問是否適合入場、追價、買進或賣出，第一句要先用婉轉判斷回答，例如「偏適合觀察入場」、「適合小部位分批」、「目前追價風險偏高，較適合等待拉回」、「資料不足，暫不適合直接判斷」。",
+        "避免絕對語氣與投資指令，不使用「一定要入場」、「必買」、「必賣」、「保證」、「穩賺」等字眼。",
+        "數據、基本面、技術面、籌碼與風險說明放在第一句之後。",
     ]
     if intent_key == "stock":
         return [*base_guardrails, *build_stock_guardrails()]

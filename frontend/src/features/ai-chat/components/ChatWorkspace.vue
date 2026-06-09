@@ -195,9 +195,63 @@
               class="max-w-[88%] rounded-lg border p-4 shadow-sm max-md:max-w-full"
               :class="message.role === 'user' ? 'border-cyan-700 bg-slate-950 text-white' : 'border-slate-200 bg-white text-slate-950'"
             >
-              <p class="m-0 whitespace-pre-line leading-7" :class="message.role === 'user' ? 'text-slate-100' : 'text-slate-700'">{{ message.text }}</p>
+              <p v-if="message.role === 'user'" class="m-0 whitespace-pre-line leading-7 text-slate-100">{{ message.text }}</p>
 
-              <div v-if="message.context" class="mt-4 grid gap-3">
+              <div v-else class="grid gap-4">
+                <p v-if="message.answer?.lead" class="m-0 text-[1.05rem] font-semibold leading-8 text-slate-800">
+                  {{ message.answer.lead }}
+                </p>
+
+                <ul v-if="message.answer?.highlights?.length" class="m-0 grid gap-2 list-none p-0 text-sm leading-7 text-slate-700">
+                  <li
+                    v-for="highlight in message.answer.highlights"
+                    :key="`${highlight.label}-${highlight.value}`"
+                    class="flex items-start gap-3"
+                  >
+                    <span class="mt-[0.55rem] h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400"></span>
+                    <span class="font-bold text-slate-500">{{ highlight.label }}</span>
+                    <span class="mx-1 text-slate-400">:</span>
+                    <strong :class="highlightValueClass(highlight.tone)">{{ highlight.value }}</strong>
+                  </li>
+                </ul>
+
+                <ul v-if="message.answer?.summaryLines?.length" class="m-0 grid gap-2 list-none p-0 text-sm leading-7 text-slate-700">
+                  <li
+                    v-for="line in message.answer.summaryLines"
+                    :key="line"
+                    class="flex items-start gap-3"
+                  >
+                    <span class="mt-[0.35rem] shrink-0 font-black text-slate-500">-</span>
+                    <span>{{ line }}</span>
+                  </li>
+                </ul>
+
+                <div v-if="message.sections?.length" class="grid gap-3">
+                  <section
+                    v-for="section in message.sections"
+                    :key="section.title"
+                    class="rounded-lg border border-slate-200 bg-slate-50 p-3"
+                  >
+                    <h3 class="m-0 text-sm font-black tracking-[.02em] text-slate-950">{{ section.title }}</h3>
+                    <ul
+                      v-if="sectionContentLines(section.content).length > 1"
+                      class="m-0 mt-2 grid gap-2 list-none p-0 text-sm font-semibold leading-6 text-slate-700"
+                    >
+                      <li
+                        v-for="line in sectionContentLines(section.content)"
+                        :key="line"
+                        class="flex items-start gap-2"
+                      >
+                        <span class="mt-[0.45rem] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400"></span>
+                        <span>{{ line }}</span>
+                      </li>
+                    </ul>
+                    <p v-else class="m-0 mt-2 text-sm font-semibold leading-6 text-slate-700">{{ section.content }}</p>
+                  </section>
+                </div>
+              </div>
+
+              <div v-if="shouldShowAnswerContext(message.context)" class="mt-4 grid gap-3">
                 <StockAnswerCard v-if="message.context.kind === 'stock'" :stock="message.context.data" @select="selectStockContext" />
                 <SectorAnswerCard v-else-if="message.context.kind === 'sector'" :sector="message.context.data" @select-stock="selectStockContext" />
                 <ContextMetrics :metrics="message.context.metrics" />
@@ -347,7 +401,7 @@
 import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppSidebar from '../../../components/AppSidebar.vue'
-import { createChat } from '../api/chatApi'
+import { createChat, fetchStockContext as fetchOfficialStockContext } from '../api/chatApi'
 import { useAIContextStore } from '../composables/useAIContextStore'
 import { normalizeChatResponse } from '../mappers/chatResponseMapper'
 import { parseChatRouteQuery } from '../mappers/chatContextMapper'
@@ -371,6 +425,8 @@ const routeChatContext = ref(null)
 
 const stocks = {
   2330: makeStock('2330', '台積電', '986.00', '+0.72%', '半導體', '量能維持高檔，AI 需求與先進製程題材仍是主要支撐。短線觀察 970 附近承接力與外資買賣超。', [962, 968, 975, 971, 982, 986, 984, 991]),
+  2317: makeStock('2317', '鴻海', '176.00', '+1.10%', '電子代工', 'AI 伺服器與電動車題材支撐中長期評價，短線重點看法人買盤、量能延續與關鍵均線支撐。', [168, 170, 172, 171, 174, 176, 175, 178]),
+  2454: makeStock('2454', '聯發科', '1,295.00', '+1.17%', '半導體', '手機晶片與邊緣 AI 平台出貨升溫，法人關注下半年產品組合與毛利率表現。短線仍要留意高價股波動與資金輪動速度。', [1240, 1255, 1270, 1265, 1288, 1295, 1284, 1302]),
   2382: makeStock('2382', '廣達', '291.50', '+1.82%', 'AI 伺服器', 'AI 伺服器出貨能見度支撐評價，股價沿短均上攻。留意高檔震盪與法人籌碼是否延續。', [279, 282, 285, 284, 288, 291, 290, 294]),
   6669: makeStock('6669', '緯穎', '2,420', '+5.40%', 'AI 伺服器', '高價 AI 伺服器指標股，營收成長性強但波動也大。適合用分批與停損控制追價風險。', [2250, 2280, 2315, 2360, 2335, 2390, 2420, 2460]),
   2881: makeStock('2881', '富邦金', '78.10', '-0.38%', '金融', '金融股適合用股息、淨值比與利率循環觀察。短線彈性較小，但長期配置穩定度較高。', [77, 78, 78.5, 78.1, 77.8, 78.2, 78.1, 78.4]),
@@ -616,9 +672,10 @@ function askInActiveSession(preset = '') {
 
 async function sendQuestionToSession(session, text, context) {
   if (isAnswering.value) return
+  const intent = classifyInput(text)
   session.messages.push(userMessage(text))
-  session.title = session.title === '新的 AI 對話' ? buildSessionTitle(text, classifyInput(text)) : session.title
-  session.type = mapIntentToSessionType(classifyInput(text).type)
+  session.title = session.title === '新的 AI 對話' ? buildSessionTitle(text, intent) : session.title
+  session.type = mapIntentToSessionType(intent.type)
   session.relatedSymbols = context.kind === 'stock' ? [context.data.symbol] : context.data.stocks?.map((stock) => stock.symbol) || []
   session.updatedAt = new Date().toISOString()
   aiContextStore.setRecentPrompt(text)
@@ -628,10 +685,24 @@ async function sendQuestionToSession(session, text, context) {
   isAnswering.value = true
 
   try {
-    const response = normalizeChatResponse(await createChat(buildApiPayload(session, text, context)))
+    const stockContextPromise = context.kind === 'stock'
+      ? hydrateStockContext(context.data.symbol, context.data)
+      : Promise.resolve(null)
+    const [responsePayload, hydratedStock] = await Promise.all([
+      createChat(buildApiPayload(session, text, context)),
+      stockContextPromise,
+    ])
+    const effectiveContext = hydratedStock ? stockContext(hydratedStock) : context
+    const response = normalizeChatResponse(responsePayload)
     dataTimestamp.value = response.dataTimestamp || ''
+    if (hydratedStock) {
+      session.relatedSymbols = [hydratedStock.symbol]
+      rightPanel.value = { kind: 'stock', data: hydratedStock }
+    }
     session.messages.push(
-      assistantMessage(formatResponseText(response), context, {
+      assistantMessage('', effectiveContext, {
+        answer: response.answer,
+        sections: response.sections,
         dataTimestamp: response.dataTimestamp,
         sources: response.sources,
         followUps: response.followUps,
@@ -644,6 +715,16 @@ async function sendQuestionToSession(session, text, context) {
         `目前無法取得 AI 回答。\n\n錯誤訊息：${error instanceof Error ? error.message : '未知錯誤'}`,
         context,
         {
+          answer: {
+            lead: 'AI 服務請求失敗，這次先無法完成回覆。',
+            highlights: [
+              { label: '狀態', value: '請求失敗', tone: 'warning' },
+            ],
+            summaryLines: [
+              error instanceof Error ? error.message : '未知錯誤',
+            ],
+          },
+          sections: [],
           dataTimestamp: '',
           sources: [{ label: 'frontend fallback', detail: 'chat api request failed' }],
           followUps: [],
@@ -684,9 +765,11 @@ function askCategoryQuestion(category) {
 
 function classifyInput(text) {
   const value = text.trim()
-  const stockByCode = stocks[value]
+  const stockCode = value.match(/(?:^|[^\d])(\d{4})(?:[^\d]|$)/)?.[1]
+  const stockByCode = stockCode ? stocks[stockCode] : null
   const stockByName = Object.values(stocks).find((stock) => value.includes(stock.name))
-  if (/^\d{4}$/.test(value) && stockByCode) return { type: 'stockCode', stock: stockByCode }
+  if (stockByCode) return { type: 'stockCode', stock: stockByCode }
+  if (stockCode) return { type: 'stockCode', symbol: stockCode }
   if (stockByName) return { type: 'stockName', stock: stockByName }
   if (/AI|伺服器|半導體/i.test(value)) return { type: 'sector', sector: sectors.ai }
   if (/金融|金控|銀行/.test(value)) return { type: 'sector', sector: sectors.finance }
@@ -697,6 +780,7 @@ function classifyInput(text) {
 
 function resolveContext(intent) {
   if (intent.stock) return stockContext(intent.stock)
+  if (intent.symbol) return stockContext(createPlaceholderStock(intent.symbol))
   if (intent.sector) return sectorContext(intent.sector)
   if (intent.type === 'personal') return sectorContext(personalContext)
   if (intent.type === 'market') return sectorContext({
@@ -725,6 +809,12 @@ function buildSuggestions(text, intent) {
     return [
       { label: `${intent.stock.symbol} ${intent.stock.name}`, description: '查看個股分析', badge: '股票', query: `幫我分析 ${intent.stock.symbol} ${intent.stock.name}` },
       { label: `問 AI：${intent.stock.name} 最近可以買嗎？`, description: '建立新對話並顯示右側個股面板', badge: 'AI', query: `${intent.stock.name} 最近可以買嗎？` },
+    ]
+  }
+  if (intent.symbol) {
+    return [
+      { label: `${intent.symbol}`, description: '查看指定股票分析', badge: '股票', query: `幫我分析 ${intent.symbol}` },
+      { label: `問 AI：${intent.symbol} 現在適合買嗎？`, description: '建立新對話並顯示右側個股面板', badge: 'AI', query: `${intent.symbol} 現在適合買嗎？` },
     ]
   }
   if (intent.type === 'sector') {
@@ -875,14 +965,6 @@ function inferEntityContext(context) {
   }
 }
 
-function formatResponseText(response) {
-  const sectionText = response.sections
-    .map((section) => `${section.title}\n- ${section.content}`)
-    .join('\n\n')
-
-  return [response.answer, sectionText].filter(Boolean).join('\n\n')
-}
-
 function makeStock(symbol, name, price, change, industry, summary, points) {
   return {
     symbol,
@@ -903,6 +985,64 @@ function makeStock(symbol, name, price, change, industry, summary, points) {
       { label: '籌碼', value: '法人偏多' },
       { label: '支撐', value: points[Math.max(0, points.length - 3)].toString() },
       { label: '壓力', value: Math.max(...points).toString() },
+    ],
+  }
+}
+
+function createPlaceholderStock(symbol) {
+  return {
+    ...makeStock(symbol, `股票 ${symbol}`, '-', '-', '個股', '正在載入官方股票資料...', [0, 0, 0, 0]),
+    metrics: [
+      { label: '資料來源', value: '官方載入中' },
+      { label: '市場', value: '-' },
+      { label: '成交量', value: '-' },
+      { label: '成交值', value: '-' },
+    ],
+    info: [
+      { label: '產業', value: '-' },
+      { label: '市場', value: '-' },
+      { label: '成交量', value: '-' },
+      { label: '成交值', value: '-' },
+    ],
+  }
+}
+
+async function hydrateStockContext(symbol, fallbackStock = null) {
+  try {
+    const payload = await fetchOfficialStockContext(symbol)
+    return mapStockContextPayload(payload)
+  } catch {
+    return fallbackStock
+  }
+}
+
+function mapStockContextPayload(payload) {
+  const quote = payload?.quote || {}
+  const profile = payload?.profile || {}
+  const financials = Array.isArray(payload?.financials) ? payload.financials : []
+  const chips = Array.isArray(payload?.chips) ? payload.chips : []
+  const currentPrice = parseFloat(String(quote.price || '').replace(/,/g, ''))
+  const previousClose = parseFloat(String(quote.previous_close || '').replace(/,/g, ''))
+  const points = Number.isFinite(currentPrice) && Number.isFinite(previousClose)
+    ? [previousClose, currentPrice]
+    : [0, 0, 0, 0]
+
+  return {
+    symbol: payload?.symbol || profile.symbol || '-',
+    name: payload?.name || profile.name || '-',
+    price: quote.price || '-',
+    change: quote.change_percent || quote.change || '-',
+    industry: profile.industry || '-',
+    summary: payload?.summary || '官方資料已載入。',
+    points,
+    metrics: [
+      ...financials.slice(0, 4).map((item) => ({ label: item.label, value: item.value })),
+    ],
+    info: [
+      { label: '產業', value: profile.industry || '-' },
+      { label: '市場', value: profile.market || '-' },
+      { label: '成交量', value: chips.find((item) => item.key === 'volume')?.value || '-' },
+      { label: '成交值', value: chips.find((item) => item.key === 'trade_value')?.value || '-' },
     ],
   }
 }
@@ -930,6 +1070,8 @@ function assistantMessage(text, context, meta = {}) {
     id: `m${Date.now()}${Math.random()}`,
     role: 'assistant',
     text,
+    answer: meta.answer || { lead: text || '', highlights: [], summaryLines: [] },
+    sections: meta.sections || [],
     context,
     dataTimestamp: meta.dataTimestamp || '',
     sources: meta.sources || [],
@@ -944,6 +1086,35 @@ function stockContext(stock) {
 
 function sectorContext(sector) {
   return { kind: 'sector', data: sector, metrics: sector.metrics }
+}
+
+function shouldShowAnswerContext(context) {
+  if (!context) return false
+  if (context.kind !== 'sector') return true
+  return !/AI\s*伺服器/.test(context.data?.name || '')
+}
+
+function sectionContentLines(content) {
+  const value = String(content || '').trim()
+  if (!value) return []
+
+  const explicitLines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  return explicitLines.flatMap((line) => splitNumberedItems(line))
+}
+
+function splitNumberedItems(text) {
+  const normalized = text.replace(/\s+/g, ' ').trim()
+  const matches = [...normalized.matchAll(/(?:^|\s)(\d+[.)、]\s*.*?)(?=\s+\d+[.)、]\s*|$)/g)]
+    .map((match) => match[1].trim())
+
+  return matches.length > 1 ? matches : [text]
+}
+
+function highlightValueClass(tone) {
+  if (tone === 'positive') return 'text-cyan-300'
+  if (tone === 'warning') return 'text-amber-300'
+  if (tone === 'negative') return 'text-rose-300'
+  return 'text-slate-100'
 }
 
 const MiniChart = defineComponent({

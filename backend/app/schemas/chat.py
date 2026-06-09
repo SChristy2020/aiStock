@@ -55,6 +55,18 @@ class ChatIntent(BaseModel):
     label: str
 
 
+class ChatAnswerHighlight(BaseModel):
+    label: str
+    value: str
+    tone: str = "neutral"
+
+
+class ChatAnswer(BaseModel):
+    lead: str = ""
+    highlights: list[ChatAnswerHighlight] = Field(default_factory=list)
+    summaryLines: list[str] = Field(default_factory=list)
+
+
 class ChatCard(BaseModel):
     title: str
     content: str
@@ -62,7 +74,7 @@ class ChatCard(BaseModel):
 
 class ChatResponse(BaseModel):
     intent: ChatIntent
-    answer: str
+    answer: ChatAnswer
     cards: list[ChatCard] = Field(default_factory=list)
     sections: list[StructuredSection] = Field(default_factory=list)
     followUpQuestions: list[str] = Field(default_factory=list)

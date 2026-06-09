@@ -29,7 +29,7 @@ class PromptPayload:
 
 @dataclass
 class ProviderOutput:
-    answer: str
+    answer: dict[str, Any]
     sections: list[StructuredSection]
     follow_ups: list[str]
     provider_label: str = "unknown"

@@ -1,3 +1,5 @@
+import re
+
 from app.ai.types import ContextPacket, IntentResult
 from app.repositories.user_preferences_repository import UserPreferencesRepository
 from app.schemas.chat import ChatRequest
@@ -27,7 +29,7 @@ def build_context(request: ChatRequest, intent: IntentResult) -> ContextPacket:
     user_id = request.userId or request.sessionId or "guest"
     user_preferences = preferences_repository.get_preferences(user_id)
 
-    stock_symbol = request.entityContext.symbol if request.entityContext and request.entityContext.symbol else used_context.entity_id
+    stock_symbol = infer_stock_symbol(request, used_context)
     selected_symbols = user_context.selectedSymbols if user_context else []
     related_symbols = [symbol for symbol in [stock_symbol, *selected_symbols] if symbol]
     unique_symbols = list(dict.fromkeys(related_symbols))
@@ -93,3 +95,13 @@ def build_context(request: ChatRequest, intent: IntentResult) -> ContextPacket:
         facts=facts,
         structured_data=structured_data,
     )
+
+
+def infer_stock_symbol(request: ChatRequest, used_context: UsedContext) -> str | None:
+    if request.entityContext and request.entityContext.symbol:
+        return request.entityContext.symbol
+    if used_context.entity_type == "stock" and used_context.entity_id:
+        return used_context.entity_id
+
+    match = re.search(r"(?:^|[^\d])(\d{4})(?:[^\d]|$)", request.question or "")
+    return match.group(1) if match else used_context.entity_id
