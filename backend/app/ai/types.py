@@ -32,3 +32,6 @@ class ProviderOutput:
     answer: str
     sections: list[StructuredSection]
     follow_ups: list[str]
+    provider_label: str = "unknown"
+    provider_type: str = "provider"
+    provider_detail: str = ""

@@ -16,7 +16,13 @@ def format_chat_response(intent: IntentResult, context: ContextPacket, provider_
     sources = stock_sources or [
         SourceAttribution(label="Internal structured data", type="internal", detail="market / stock / watchlist context"),
     ]
-    sources.append(SourceAttribution(label="Mock chat provider", type="provider", detail="pipeline scaffold"))
+    sources.append(
+        SourceAttribution(
+            label=provider_output.provider_label,
+            type=provider_output.provider_type,
+            detail=provider_output.provider_detail,
+        )
+    )
     return ChatResponse(
         intent=ChatIntent(key=intent.key, label=intent.label),
         answer=provider_output.answer,

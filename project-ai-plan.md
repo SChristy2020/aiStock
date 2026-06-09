@@ -1505,22 +1505,45 @@ Prompt 限制：
 等資料與 Prompt 結構都準備好，再串接 LLM API。
 
 ```text
-[ ] 將 userQuestion 傳入
-[ ] 將 intent 傳入
-[ ] 將 context 傳入
-[ ] 將 promptTemplate 傳入
-[ ] 取得 AI 回答
-[ ] 回傳給前端顯示
+[x] 將 userQuestion 傳入
+[x] 將 intent 傳入
+[x] 將 context 傳入
+[x] 將 promptTemplate 傳入
+[x] 取得 AI 回答
+[x] 回傳給前端顯示
 ```
 
 注意事項：
 
 ```text
-[ ] 不讓 AI 自己編數字
-[ ] 不讓 AI 假裝有即時資料
-[ ] 不讓 AI 直接說買進或賣出
-[ ] 回答失敗時要有 fallback 訊息
-[ ] Context 不完整時要明確說明資料不足
+[x] 不讓 AI 自己編數字
+[x] 不讓 AI 假裝有即時資料
+[x] 不讓 AI 直接說買進或賣出
+[x] 回答失敗時要有 fallback 訊息
+[x] Context 不完整時要明確說明資料不足
+```
+
+建議配置（MVP）：
+
+```text
+AI_PROVIDER=openai
+AI_FALLBACK_MODE=message
+OPENAI_API_KEY=你的金鑰
+OPENAI_MODEL=gpt-4.1-mini
+OPENAI_BASE_URL=https://api.openai.com/v1/responses
+OPENAI_TIMEOUT_SECONDS=30
+OPENAI_MAX_OUTPUT_TOKENS=1200
+OPENAI_TEMPERATURE=0.2
+```
+
+目前串接策略：
+
+```text
+[x] Provider 預設使用 OpenAI Responses API
+[x] 若未設定 OPENAI_API_KEY 或外部呼叫失敗，回傳保守 fallback 訊息
+[x] Prompt 使用 stock context、intent、question 與 guardrails
+[x] LLM 回傳格式固定為 answer / sections / follow_ups JSON
+[x] 回應仍保留 dataTime / sources / disclaimer 給前端顯示
 ```
 
 ---
