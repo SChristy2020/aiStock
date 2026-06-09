@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.chat import router as chat_router
+from app.api.stocks import router as stocks_router
 
 app = FastAPI(title="AI Stock Backend", version="0.2.0")
 
@@ -29,6 +30,7 @@ app.add_middleware(
 )
 
 app.include_router(chat_router)
+app.include_router(stocks_router)
 
 TWSE_BASE_URL = "https://openapi.twse.com.tw/v1"
 TWSE_SITE_BASE_URL = "https://www.twse.com.tw"

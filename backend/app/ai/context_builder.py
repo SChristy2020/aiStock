@@ -4,7 +4,7 @@ from app.schemas.chat import ChatRequest
 from app.schemas.common import UsedContext
 from app.services.market_data_service import get_market_snapshot
 from app.services.news_service import get_news_snapshot
-from app.services.stock_data_service import get_stock_snapshot
+from app.services.stock_context_service import get_stock_context
 from app.services.watchlist_service import get_watchlist_snapshot
 
 preferences_repository = UserPreferencesRepository()
@@ -31,45 +31,61 @@ def build_context(request: ChatRequest, intent: IntentResult) -> ContextPacket:
     selected_symbols = user_context.selectedSymbols if user_context else []
     related_symbols = [symbol for symbol in [stock_symbol, *selected_symbols] if symbol]
     unique_symbols = list(dict.fromkeys(related_symbols))
+    watchlist_ids = user_context.watchlistIds if user_context and user_context.watchlistIds else user_preferences.custom_watchlist_ids
 
-    stock_snapshot = get_stock_snapshot(stock_symbol)
+    stock_context = get_stock_context(
+        stock_symbol,
+        user_id=user_id,
+        watchlist_ids=watchlist_ids,
+        selected_news_ids=user_context.selectedNewsIds if user_context else [],
+    )
     news_items = get_news_snapshot(
         symbols=unique_symbols,
         selected_news_ids=user_context.selectedNewsIds if user_context else [],
     )
-    watchlist_ids = user_context.watchlistIds if user_context and user_context.watchlistIds else user_preferences.custom_watchlist_ids
     watchlists = get_watchlist_snapshot(watchlist_ids)
 
     structured_data = {
         "intent": {"key": intent.key, "label": intent.label},
         "market_snapshot": market_snapshot,
         "selected_symbols": unique_symbols,
-        "stock_snapshot": stock_snapshot.model_dump() if stock_snapshot else None,
+        "stock_context": stock_context.model_dump() if stock_context else None,
         "news_items": [item.model_dump() for item in news_items],
         "watchlists": [watchlist.model_dump() for watchlist in watchlists],
         "user_preferences": user_preferences.model_dump(),
     }
 
-    facts = [f"問題類型：{intent.label}", f"使用者問題：{request.question}"]
+    facts = [
+        f"Intent: {intent.label}",
+        f"Question: {request.question}",
+    ]
 
     if used_context.page_type:
-        facts.append(f"頁面來源：{used_context.page_type}")
+        facts.append(f"Page: {used_context.page_type}")
     if used_context.entity_id:
-        facts.append(f"目前上下文：{used_context.entity_id}")
+        facts.append(f"Entity: {used_context.entity_id}")
     if unique_symbols:
-        facts.append(f"已選股票：{', '.join(unique_symbols)}")
+        facts.append(f"Symbols: {', '.join(unique_symbols)}")
 
-    facts.append(f"市場資料時間：{market_snapshot['updatedAt']}")
-    facts.append(f"市場摘要：{market_snapshot['headline']}")
+    facts.append(f"Market data time: {market_snapshot['updatedAt']}")
+    facts.append(f"Market headline: {market_snapshot['headline']}")
 
-    if stock_snapshot:
-        facts.append(f"個股摘要：{stock_snapshot.name} / {stock_snapshot.quote.price} / {stock_snapshot.profile.industry}")
+    if stock_context:
+        facts.append(
+            f"Stock summary: {stock_context.name} / {stock_context.quote.price} / {stock_context.profile.industry}"
+        )
+        facts.append(
+            f"Watchlist membership: {'yes' if stock_context.is_in_watchlist else 'no'}"
+        )
     if news_items:
-        facts.append(f"新聞筆數：{len(news_items)}")
+        facts.append(f"News count: {len(news_items)}")
     if watchlists:
-        facts.append(f"自選股清單：{len(watchlists)} 組，共 {sum(len(item.symbols) for item in watchlists)} 檔")
+        total_symbols = sum(len(item.symbols) for item in watchlists)
+        facts.append(f"Watchlists: {len(watchlists)} groups / {total_symbols} symbols")
 
-    facts.append(f"使用者偏好：{user_preferences.risk_level} / {user_preferences.preferred_holding_period}")
+    facts.append(
+        f"User preference: {user_preferences.risk_level} / {user_preferences.preferred_holding_period}"
+    )
 
     return ContextPacket(
         question=request.question,

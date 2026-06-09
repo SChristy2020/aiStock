@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from app.schemas.common import SourceAttribution
+
 
 class MarketQuote(BaseModel):
     symbol: str
@@ -101,3 +103,34 @@ class MarketSnapshot(BaseModel):
     updated_at: str
     headline: str
     breadth: str
+
+
+class PeerStockQuote(BaseModel):
+    symbol: str
+    name: str
+    industry: str
+    price: str
+    change: str
+    change_percent: str
+
+
+class StockSectorContext(BaseModel):
+    name: str
+    peers: list[PeerStockQuote] = Field(default_factory=list)
+
+
+class StockContext(BaseModel):
+    symbol: str
+    name: str
+    profile: StockProfile
+    quote: MarketQuote
+    financials: list[FinancialMetric] = Field(default_factory=list)
+    chips: list[ChipTradingMetric] = Field(default_factory=list)
+    news: list[NewsItem] = Field(default_factory=list)
+    sector: StockSectorContext
+    data_time: str
+    sources: list[SourceAttribution] = Field(default_factory=list)
+    is_in_watchlist: bool = False
+    watchlist_ids: list[str] = Field(default_factory=list)
+    watchlist_names: list[str] = Field(default_factory=list)
+    summary: str = ""
