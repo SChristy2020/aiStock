@@ -28,7 +28,7 @@
             <div
               v-for="(stock, index) in stocks"
               :key="stock.symbol"
-              class="grid min-h-16 grid-cols-[1.05fr_0.55fr_0.65fr_1.5fr_1.1fr] items-center gap-4 border-b border-cyan-100/8 px-5 py-3 text-slate-200 transition hover:bg-cyan-300/6"
+              class="group grid min-h-16 grid-cols-[1.05fr_0.55fr_0.65fr_1.5fr_1.1fr] items-center gap-4 border-b border-cyan-100/8 px-5 py-3 text-slate-200 transition-colors duration-150 hover:bg-slate-900/96 hover:shadow-[inset_3px_0_0_rgba(103,232,249,0.72)]"
               role="row"
             >
               <span class="flex items-center gap-3">
@@ -36,13 +36,13 @@
                   {{ index + 1 }}
                 </em>
                 <span>
-                  <strong class="block text-lg font-black text-white">{{ stock.symbol }}</strong>
-                  <span class="text-sm font-semibold text-slate-400">{{ stock.name }}</span>
+                  <strong class="block text-lg font-black text-white group-hover:text-cyan-100">{{ stock.symbol }}</strong>
+                  <span class="text-sm font-semibold text-slate-400 group-hover:text-slate-200">{{ stock.name }}</span>
                 </span>
               </span>
-              <span class="text-right font-bold tabular-nums text-slate-100">{{ stock.price }}</span>
+              <span class="text-right font-bold tabular-nums text-slate-100 group-hover:text-white">{{ stock.price }}</span>
               <span class="text-right font-black tabular-nums" :class="stock.change.startsWith('-') ? 'text-emerald-300' : 'text-red-300'">{{ stock.change }}</span>
-              <span class="leading-6 text-slate-300">{{ stock.reason }}</span>
+              <span class="leading-6 text-slate-300 group-hover:text-slate-100">{{ stock.reason }}</span>
               <span class="flex flex-wrap gap-2">
                 <button class="min-h-8 rounded-md border border-cyan-100/15 bg-cyan-300/10 px-3 text-sm font-extrabold text-cyan-100 transition hover:bg-cyan-300/18" type="button" @click="$emit('ask-stock', stock)">
                   問 AI

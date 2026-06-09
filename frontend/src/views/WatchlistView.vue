@@ -461,9 +461,11 @@ function goToChat(query) {
 }
 
 .watchlist-table-row:hover {
-  background: color-mix(in srgb, var(--app-surface-muted) 82%, #e0f2fe 18%);
-  box-shadow: inset 3px 0 0 rgba(14, 165, 233, 0.72);
-  transform: translateX(2px);
+  background: color-mix(in srgb, var(--app-surface-strong) 80%, #dff8ff 20%);
+  box-shadow:
+    inset 3px 0 0 rgba(14, 165, 233, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transform: translateX(1px);
 }
 
 .watchlist-table-shell .divide-y > :not([hidden]) ~ :not([hidden]) {
@@ -569,8 +571,10 @@ function goToChat(query) {
 }
 
 :global(:root[data-theme="dark"]) .watchlist-table-row:hover {
-  background: color-mix(in srgb, var(--app-surface-strong) 78%, rgba(8, 145, 178, 0.22) 22%);
-  box-shadow: inset 3px 0 0 rgba(103, 232, 249, 0.8);
+  background: color-mix(in srgb, var(--app-surface-strong) 84%, rgba(8, 145, 178, 0.18) 16%);
+  box-shadow:
+    inset 3px 0 0 rgba(103, 232, 249, 0.8),
+    inset 0 1px 0 rgba(148, 163, 184, 0.18);
 }
 
 :global(:root[data-theme="dark"]) .watchlist-table-body::-webkit-scrollbar-track {

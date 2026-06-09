@@ -217,16 +217,16 @@
                       <div
                         v-for="stock in rankingPreview"
                         :key="`${selectedTab}-${stock.symbol}`"
-                        class="grid min-h-16 grid-cols-[1fr_.55fr_.55fr_1.35fr_1fr] items-center gap-4 border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-slate-50"
+                        class="home-ranking-row group grid min-h-16 grid-cols-[1fr_.55fr_.55fr_1.35fr_1fr] items-center gap-4 border-b border-slate-100 px-4 py-3 last:border-b-0"
                         role="row"
                       >
                         <span>
-                          <strong class="block text-lg font-black text-slate-950">{{ stock.symbol }}</strong>
-                          <span class="text-sm font-semibold text-slate-500">{{ stock.name }}</span>
+                          <strong class="home-ranking-row__symbol block text-lg font-black text-slate-950">{{ stock.symbol }}</strong>
+                          <span class="home-ranking-row__name text-sm font-semibold text-slate-500">{{ stock.name }}</span>
                         </span>
-                        <span class="text-right font-bold tabular-nums text-slate-800">{{ stock.price }}</span>
+                        <span class="home-ranking-row__price text-right font-bold tabular-nums text-slate-800">{{ stock.price }}</span>
                         <span class="text-right font-black tabular-nums" :class="String(stock.change).startsWith('-') ? 'text-emerald-600' : 'text-rose-600'">{{ stock.change }}</span>
-                        <span class="text-sm leading-6 text-slate-600">{{ stock.reason }}</span>
+                        <span class="home-ranking-row__reason text-sm leading-6 text-slate-600">{{ stock.reason }}</span>
                         <span class="flex justify-end gap-2">
                           <button class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm font-black text-slate-700 transition hover:border-cyan-400 hover:bg-cyan-50" type="button" @click="askStock(stock)">
                             問 AI
@@ -681,3 +681,38 @@ function parseDisplayNumber(value) {
   return Number.isFinite(number) ? number : 0
 }
 </script>
+
+<style scoped>
+.home-ranking-row {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.home-ranking-row:hover {
+  background: #f8fbff;
+  box-shadow: inset 3px 0 0 rgba(14, 165, 233, 0.72);
+  transform: translateX(1px);
+}
+
+:global([data-theme="dark"] .home-ranking-row:hover) {
+  background: rgba(15, 23, 42, 0.92);
+  box-shadow:
+    inset 3px 0 0 rgba(103, 232, 249, 0.78),
+    inset 0 1px 0 rgba(148, 163, 184, 0.16);
+}
+
+:global([data-theme="dark"] .home-ranking-row:hover .home-ranking-row__symbol) {
+  color: #cffafe;
+}
+
+:global([data-theme="dark"] .home-ranking-row:hover .home-ranking-row__name) {
+  color: #cbd5e1;
+}
+
+:global([data-theme="dark"] .home-ranking-row:hover .home-ranking-row__price),
+:global([data-theme="dark"] .home-ranking-row:hover .home-ranking-row__reason) {
+  color: #f8fafc;
+}
+</style>
