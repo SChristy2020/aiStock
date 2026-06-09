@@ -4,7 +4,11 @@ from app.ai.templates.market_summary import build_market_follow_ups, build_marke
 from app.ai.templates.news_impact import build_news_follow_ups, build_news_sections
 from app.ai.templates.risk_check import build_risk_follow_ups, build_risk_sections
 from app.ai.templates.sector_analysis import build_sector_follow_ups, build_sector_sections
-from app.ai.templates.stock_analysis import build_stock_follow_ups, build_stock_sections
+from app.ai.templates.stock_analysis import (
+    build_stock_follow_ups,
+    build_stock_guardrails,
+    build_stock_sections,
+)
 from app.ai.templates.watchlist_review import build_watchlist_follow_ups, build_watchlist_sections
 from app.ai.types import ContextPacket, IntentResult, PromptPayload
 
@@ -12,10 +16,13 @@ from app.ai.types import ContextPacket, IntentResult, PromptPayload
 def compose_prompt(intent: IntentResult, context: ContextPacket) -> PromptPayload:
     sections, follow_ups = _sections_for_intent(intent.key)
     structured_block = json.dumps(context.structured_data, ensure_ascii=False, indent=2)
+    guardrails = _guardrails_for_intent(intent.key)
     prompt_text = "\n".join(
         [
             f"[{intent.label}] {context.question}",
             *context.facts,
+            "[instructions]",
+            *guardrails,
             "[structured_data]",
             structured_block,
         ]
@@ -41,3 +48,13 @@ def _sections_for_intent(intent_key: str) -> tuple[list[str], list[str]]:
     if intent_key == "risk":
         return build_risk_sections(), build_risk_follow_ups()
     return build_market_sections(), build_market_follow_ups()
+
+
+def _guardrails_for_intent(intent_key: str) -> list[str]:
+    base_guardrails = [
+        "回答要引用可見的 context 與 structured_data，不要脫離上下文自由發揮。",
+        "若沒有足夠資料，直接說明資料不足，不要假裝完整。",
+    ]
+    if intent_key == "stock":
+        return [*base_guardrails, *build_stock_guardrails()]
+    return base_guardrails
