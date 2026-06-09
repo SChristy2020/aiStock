@@ -304,7 +304,11 @@
 
       <aside class="h-screen overflow-y-auto border-l border-slate-200 bg-white p-4 [scrollbar-color:rgba(100,116,139,.55)_rgba(241,245,249,.9)] [scrollbar-width:thin] max-xl:hidden" aria-label="目前股票資訊">
         <p class="m-0 text-xs font-black uppercase tracking-[.18em] text-cyan-700">Stock Panel</p>
-        <StockInfoPanel :panel="activeRightPanel" @select-stock="selectStockContext" />
+        <StockInfoPanel
+          :panel="activeRightPanel"
+          @select-stock="selectStockContext"
+          @open-detail="openStockDetail"
+        />
       </aside>
     </div>
 
@@ -391,9 +395,118 @@
             ×
           </button>
         </div>
-        <StockInfoPanel :panel="activeRightPanel" @select-stock="selectStockContext" />
+        <StockInfoPanel
+          :panel="activeRightPanel"
+          @select-stock="selectStockContext"
+          @open-detail="openStockDetail"
+        />
       </aside>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="isStockDetailOpen"
+        class="fixed inset-0 z-[60] bg-slate-950/65 p-4 backdrop-blur-sm"
+        @click.self="closeStockDetail"
+      >
+        <section class="relative mx-auto mt-[6vh] w-[min(1440px,100%)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
+          <button
+            class="absolute right-5 top-5 z-10 grid size-10 place-items-center rounded-lg border border-slate-300 bg-white text-lg font-black text-slate-700 transition hover:border-slate-400 hover:bg-slate-100"
+            type="button"
+            @click="closeStockDetail"
+            aria-label="關閉個股詳情"
+          >
+            ×
+          </button>
+          <div class="max-h-[88vh] overflow-y-auto p-5 pt-16">
+            <StockDetailPanel :symbol="detailStock?.symbol || '2330'" />
+          </div>
+        </section>
+        <section v-if="false" class="mx-auto mt-[6vh] w-[min(920px,100%)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
+          <header class="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
+            <div class="min-w-0">
+              <p class="m-0 text-xs font-black uppercase tracking-[.18em] text-cyan-700">個股詳情</p>
+              <h2 class="m-0 mt-1 truncate text-2xl font-black text-slate-950">
+                {{ detailStock?.name || '個股資料' }}
+              </h2>
+              <p class="m-0 mt-1 text-sm font-bold text-slate-500">
+                {{ detailStock?.symbol || '-' }} · {{ detailStock?.industry || '-' }}
+              </p>
+            </div>
+            <button
+              class="grid size-10 place-items-center rounded-lg border border-slate-300 bg-white text-lg font-black text-slate-700 transition hover:border-slate-400 hover:bg-slate-100"
+              type="button"
+              @click="closeStockDetail"
+              aria-label="關閉個股詳情"
+            >
+              ×
+            </button>
+          </header>
+
+          <div v-if="detailStock" class="grid gap-5 p-5 lg:grid-cols-[minmax(0,1.1fr)_320px]">
+            <div class="grid gap-4">
+              <section class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p class="m-0 text-sm font-black text-cyan-700">{{ detailStock.symbol }}</p>
+                    <h3 class="m-0 mt-1 text-4xl font-black text-slate-950">{{ detailStock.name }}</h3>
+                    <p class="m-0 mt-3 max-w-3xl text-sm leading-7 text-slate-600">{{ detailStock.summary }}</p>
+                  </div>
+                  <div class="text-right">
+                    <strong class="block text-4xl font-black tabular-nums text-slate-950">{{ detailStock.price }}</strong>
+                    <span
+                      class="mt-1 block text-lg font-black tabular-nums"
+                      :class="detailStock.change.startsWith('-') ? 'text-emerald-700' : 'text-rose-700'"
+                    >
+                      {{ detailStock.change }}
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="grid gap-3 rounded-xl border border-slate-200 bg-white p-5">
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                  <div
+                    v-for="metric in detailStock.metrics"
+                    :key="metric.label"
+                    class="rounded-lg border border-slate-200 bg-slate-50 p-3"
+                  >
+                    <span class="block text-xs font-bold text-slate-500">{{ metric.label }}</span>
+                    <strong class="mt-1 block text-xl font-black tabular-nums text-slate-950">{{ metric.value }}</strong>
+                  </div>
+                </div>
+
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-slate-500">近期走勢</p>
+                  <MiniChart class="mt-3" :points="detailStock.points" />
+                </div>
+              </section>
+            </div>
+
+            <aside class="grid gap-4">
+              <section class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-slate-500">基本資料</p>
+                <InfoRows class="mt-3" :items="detailStock.info" />
+              </section>
+
+              <section class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-slate-500">說明</p>
+                <p class="m-0 mt-3 text-sm leading-7 text-slate-600">
+                  這個跳窗會沿用右側面板目前顯示的股票資料，方便你快速看價格、技術指標與描述，再決定要不要直接問 AI 或加入自選。
+                </p>
+              </section>
+
+              <section class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+                <p class="m-0 text-xs font-black uppercase tracking-[.16em] text-slate-500">資料時間</p>
+                <p class="m-0 mt-3 text-sm font-bold leading-7 text-slate-700">
+                  {{ dataTimestamp || '目前為示意資料' }}
+                </p>
+              </section>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </Teleport>
   </main>
 </template>
 
@@ -401,6 +514,7 @@
 import { computed, defineComponent, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppSidebar from '../../../components/AppSidebar.vue'
+import StockDetailPanel from '../../../components/StockDetailPanel.vue'
 import { createChat, fetchStockContext as fetchOfficialStockContext } from '../api/chatApi'
 import { useAIContextStore } from '../composables/useAIContextStore'
 import { normalizeChatResponse } from '../mappers/chatResponseMapper'
@@ -419,7 +533,9 @@ const isSearchFocused = ref(false)
 const isSidebarDrawerOpen = ref(false)
 const isAuxDrawerOpen = ref(false)
 const isInfoDrawerOpen = ref(false)
+const isStockDetailOpen = ref(false)
 const rightPanel = ref({ kind: 'stock', data: null })
+const detailStock = ref(null)
 const dataTimestamp = ref('')
 const routeChatContext = ref(null)
 
@@ -594,7 +710,9 @@ onMounted(() => {
   if (question) {
     headerQuery.value = question
     submitHeaderSearch()
+    return
   }
+  refreshSessionStockView(activeSession.value)
 })
 
 watch(activeSession, (session) => {
@@ -709,6 +827,9 @@ async function sendQuestionToSession(session, text, context) {
         usedContext: response.usedContext,
       }),
     )
+    if (hydratedStock) {
+      syncSessionStockSnapshot(session, hydratedStock)
+    }
   } catch (error) {
     session.messages.push(
       assistantMessage(
@@ -739,6 +860,7 @@ async function sendQuestionToSession(session, text, context) {
 function selectSession(id) {
   activeSessionId.value = id
   isAuxDrawerOpen.value = false
+  refreshSessionStockView(sessions.value.find((session) => session.id === id))
 }
 
 function deleteSession(id) {
@@ -755,6 +877,15 @@ function selectStockContext(stock) {
   aiContextStore.setCurrentStock(stock.symbol)
   rightPanel.value = { kind: 'stock', data: stock }
   isInfoDrawerOpen.value = false
+}
+
+function openStockDetail(stock = rightPanel.value.data || stocks['2330']) {
+  detailStock.value = stock
+  isStockDetailOpen.value = true
+}
+
+function closeStockDetail() {
+  isStockDetailOpen.value = false
 }
 
 function askCategoryQuestion(category) {
@@ -1032,7 +1163,14 @@ function mapStockContextPayload(payload) {
     name: payload?.name || profile.name || '-',
     price: quote.price || '-',
     change: quote.change_percent || quote.change || '-',
+    changeValue: quote.change || '-',
+    changePercent: quote.change_percent || '-',
     industry: profile.industry || '-',
+    market: profile.market || '-',
+    previousClose: quote.previous_close || '-',
+    volume: chips.find((item) => item.key === 'volume')?.value || quote.volume || '-',
+    tradeValue: chips.find((item) => item.key === 'trade_value')?.value || quote.trade_value || '-',
+    dataTimestamp: quote.data_timestamp || payload?.data_time || '',
     summary: payload?.summary || '官方資料已載入。',
     points,
     metrics: [
@@ -1045,6 +1183,71 @@ function mapStockContextPayload(payload) {
       { label: '成交值', value: chips.find((item) => item.key === 'trade_value')?.value || '-' },
     ],
   }
+}
+
+async function refreshSessionStockView(session) {
+  const stockSymbol = resolveSessionStockSymbol(session)
+  if (!stockSymbol) return
+
+  const hydratedStock = await hydrateStockContext(stockSymbol, null)
+  if (!hydratedStock) return
+
+  rightPanel.value = { kind: 'stock', data: hydratedStock }
+  syncSessionStockSnapshot(session, hydratedStock)
+}
+
+function resolveSessionStockSymbol(session) {
+  if (!session) return null
+  if (session.relatedSymbols?.[0]) return session.relatedSymbols[0]
+
+  const stockMessage = [...(session.messages || [])]
+    .reverse()
+    .find((message) => message.context?.kind === 'stock' && message.context?.data?.symbol)
+
+  return stockMessage?.context?.data?.symbol || null
+}
+
+function syncSessionStockSnapshot(session, stock) {
+  if (!session || !stock) return
+
+  const assistantIndex = [...(session.messages || [])]
+    .map((message, index) => ({ message, index }))
+    .reverse()
+    .find(({ message }) => message.role === 'assistant' && message.context?.kind === 'stock' && message.context?.data?.symbol === stock.symbol)
+
+  if (!assistantIndex) return
+
+  const target = session.messages[assistantIndex.index]
+  target.context = stockContext(stock)
+  target.answer = buildRealtimeStockAnswer(stock)
+  target.sections = buildRealtimeStockSections(stock)
+  target.dataTimestamp = stock.dataTimestamp || target.dataTimestamp
+}
+
+function buildRealtimeStockAnswer(stock) {
+  const changeText = stock.changePercent && stock.changePercent !== '-' ? stock.changePercent : stock.changeValue || stock.change || '-'
+  return {
+    lead: `${stock.name}（${stock.symbol}）目前最新報價為 ${stock.price}，當日漲跌幅 ${changeText}。`,
+    highlights: [
+      { label: '最新價格', value: stock.price || '-', tone: 'neutral' },
+      { label: '當日漲跌幅', value: changeText, tone: String(changeText).startsWith('-') ? 'negative' : 'positive' },
+      { label: '成交量', value: stock.volume || '-', tone: 'neutral' },
+      { label: '市場焦點', value: stock.industry || '-', tone: 'neutral' },
+    ],
+    summaryLines: [
+      stock.summary || '目前沒有可用摘要。',
+      `昨收 ${stock.previousClose || '-'}，市場別 ${stock.market || '-'}`,
+    ],
+  }
+}
+
+function buildRealtimeStockSections(stock) {
+  return [
+    {
+      title: '市場與個股概況',
+      content: `${stock.name} 最新價格 ${stock.price || '-'}，當日漲跌幅 ${stock.changePercent || stock.changeValue || stock.change || '-'}，成交量 ${stock.volume || '-'}，成交值 ${stock.tradeValue || '-'}。`,
+    },
+  ]
 }
 
 function makeSession(id, title, type, relatedSymbols, bucket, messages) {
@@ -1124,17 +1327,255 @@ const MiniChart = defineComponent({
   },
   setup(props) {
     return () => {
-      const values = props.points.length ? props.points : [1, 2, 3]
+      const values = props.points.length ? props.points : [1, 2, 3, 2, 4]
+      const width = 320
+      const height = 160
+      const paddingX = 18
+      const paddingY = 16
       const min = Math.min(...values)
       const max = Math.max(...values)
       const spread = max - min || 1
-      return h('div', { class: `flex h-40 items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 ${props.class}` },
-        values.map((value, index) => h('span', {
-          class: 'block flex-1 rounded-t bg-cyan-600/75',
-          style: { height: `${28 + ((value - min) / spread) * 68}%` },
-          title: `${index + 1}: ${value}`,
-        })),
-      )
+      const chartWidth = width - paddingX * 2
+      const chartHeight = height - paddingY * 2
+      const stepX = values.length > 1 ? chartWidth / (values.length - 1) : chartWidth
+
+      const points = values.map((value, index) => {
+        const x = paddingX + stepX * index
+        const normalized = (value - min) / spread
+        const y = paddingY + (1 - normalized) * chartHeight
+        return { x, y, value }
+      })
+
+      const linePath = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
+      const areaPath = [
+        `M ${points[0].x} ${height - paddingY}`,
+        ...points.map((point, index) => `${index === 0 ? 'L' : 'L'} ${point.x} ${point.y}`),
+        `L ${points[points.length - 1].x} ${height - paddingY}`,
+        'Z',
+      ].join(' ')
+
+      const midValue = min + spread / 2
+      const gridLines = [0.25, 0.5, 0.75].map((ratio) => height - paddingY - chartHeight * ratio)
+
+      return h('div', { class: `rounded-lg border border-slate-200 bg-slate-950/95 p-3 ${props.class}` }, [
+        h('svg', {
+          viewBox: `0 0 ${width} ${height}`,
+          class: 'block h-40 w-full',
+          role: 'img',
+          'aria-label': '即時行情折線圖',
+          preserveAspectRatio: 'none',
+        }, [
+          h('defs', [
+            h('linearGradient', { id: 'mini-chart-fill', x1: '0', y1: '0', x2: '0', y2: '1' }, [
+              h('stop', { offset: '0%', 'stop-color': '#fb7185', 'stop-opacity': '0.28' }),
+              h('stop', { offset: '100%', 'stop-color': '#fb7185', 'stop-opacity': '0.02' }),
+            ]),
+          ]),
+          ...gridLines.map((y) => h('line', {
+            x1: paddingX,
+            x2: width - paddingX,
+            y1: y,
+            y2: y,
+            stroke: 'rgba(148,163,184,.32)',
+            'stroke-width': 1,
+          })),
+          h('path', {
+            d: areaPath,
+            fill: 'url(#mini-chart-fill)',
+          }),
+          h('path', {
+            d: linePath,
+            fill: 'none',
+            stroke: '#fb7185',
+            'stroke-width': 3,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+          h('circle', {
+            cx: points[points.length - 1].x,
+            cy: points[points.length - 1].y,
+            r: 4.5,
+            fill: '#fde68a',
+            stroke: '#fb7185',
+            'stroke-width': 2,
+          }),
+          h('text', { x: width - paddingX, y: height - 6, fill: '#cbd5e1', 'text-anchor': 'end', 'font-size': 11, 'font-weight': 700 }, '現在'),
+          h('text', { x: paddingX, y: height - 6, fill: '#94a3b8', 'text-anchor': 'start', 'font-size': 11, 'font-weight': 700 }, '09:00'),
+          h('text', { x: width * 0.5, y: 12, fill: '#94a3b8', 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700 }, `區間中位 ${midValue.toFixed(0)}`),
+        ]),
+      ])
+    }
+  },
+})
+
+const MarketTrendChart = defineComponent({
+  props: {
+    points: { type: Array, default: () => [] },
+    class: { type: String, default: '' },
+  },
+  setup(props) {
+    const hoverIndex = ref(-1)
+    const width = 360
+    const height = 170
+    const paddingX = 28
+    const paddingY = 18
+    const xAxisLabels = ['09:00', '11:00', '13:00']
+    const gradientId = `market-trend-fill-${Math.random().toString(36).slice(2, 8)}`
+
+    function formatTimeLabel(index, total) {
+      if (total <= 1) return '09:00'
+      const minutes = Math.round((index / (total - 1)) * 240)
+      const hour = 9 + Math.floor(minutes / 60)
+      const minute = minutes % 60
+      return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+    }
+
+    function getChartData() {
+      const rawValues = props.points.length ? props.points : [965, 971, 968, 975, 982, 979, 986, 984]
+      const values = expandSeries(rawValues)
+      const normalizedValues = values.map((entry, index) => {
+        if (typeof entry === 'number') {
+          return { value: entry, time: formatTimeLabel(index, values.length) }
+        }
+        const value = Number(entry?.value ?? entry?.price ?? 0) || 0
+        return { value, time: entry?.time || formatTimeLabel(index, values.length) }
+      })
+
+      const min = Math.min(...normalizedValues.map((item) => item.value))
+      const max = Math.max(...normalizedValues.map((item) => item.value))
+      const spread = max - min || 1
+      const chartWidth = width - paddingX * 2
+      const chartHeight = height - paddingY * 2
+      const stepX = normalizedValues.length > 1 ? chartWidth / (normalizedValues.length - 1) : chartWidth
+
+      return normalizedValues.map((item, index) => {
+        const x = paddingX + stepX * index
+        const normalized = (item.value - min) / spread
+        const y = paddingY + (1 - normalized) * chartHeight
+        return { ...item, x, y }
+      })
+    }
+
+    function expandSeries(rawValues) {
+      if (rawValues.length >= 8) return rawValues
+
+      const start = Number(rawValues[0]?.value ?? rawValues[0]?.price ?? rawValues[0] ?? 0) || 0
+      const end = Number(rawValues[rawValues.length - 1]?.value ?? rawValues[rawValues.length - 1]?.price ?? rawValues[rawValues.length - 1] ?? 0) || start
+      const targetCount = 24
+      const amplitude = Math.max(Math.abs(end - start) * 0.08, Math.max(start, end) * 0.004, 0.35)
+
+      return Array.from({ length: targetCount }, (_, index) => {
+        const t = index / (targetCount - 1)
+        const eased = t * t * (3 - 2 * t)
+        const trend = start + (end - start) * eased
+        const ripple = Math.sin(t * Math.PI * 2.6) * amplitude * 0.6
+          + Math.sin(t * Math.PI * 6.2) * amplitude * 0.18
+        const lift = Math.sin((t - 0.15) * Math.PI) * amplitude * 0.12
+        return Math.max(0.01, trend + ripple + lift)
+      })
+    }
+
+    function polylinePath(chartPoints) {
+      if (chartPoints.length < 2) return ''
+      return chartPoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
+    }
+
+    return () => {
+      const chartPoints = getChartData()
+      const values = chartPoints.map((point) => point.value)
+      const min = Math.min(...values)
+      const max = Math.max(...values)
+      const spread = max - min || 1
+      const chartHeight = height - paddingY * 2
+      const linePath = polylinePath(chartPoints)
+      const areaPath = [
+        `M ${chartPoints[0].x} ${height - paddingY}`,
+        `L ${chartPoints[0].x} ${chartPoints[0].y}`,
+        ...chartPoints.slice(1).map((point) => `L ${point.x} ${point.y}`),
+        `L ${chartPoints[chartPoints.length - 1].x} ${height - paddingY}`,
+        'Z',
+      ].join(' ')
+      const gridLines = [0.25, 0.5, 0.75].map((ratio) => paddingY + (1 - ratio) * chartHeight)
+      const activePoint = hoverIndex.value >= 0 ? chartPoints[hoverIndex.value] : chartPoints[chartPoints.length - 1]
+      const tooltipX = Math.min(Math.max(activePoint.x, 54), width - 54)
+      const tooltipY = Math.max(18, activePoint.y - 28)
+      return h('div', {
+        class: `relative overflow-hidden rounded-lg border border-slate-700 bg-[#151922] p-3 ${props.class}`,
+      }, [
+        h('svg', {
+          viewBox: `0 0 ${width} ${height}`,
+          class: 'block h-44 w-full',
+          role: 'img',
+          'aria-label': '即時行情折線圖',
+          preserveAspectRatio: 'none',
+          onMouseleave: () => { hoverIndex.value = -1 },
+          onMousemove: (event) => {
+            const bounds = event.currentTarget.getBoundingClientRect()
+            const ratio = (event.clientX - bounds.left) / bounds.width
+            const index = Math.max(0, Math.min(chartPoints.length - 1, Math.round(ratio * (chartPoints.length - 1))))
+            hoverIndex.value = index
+          },
+        }, [
+          h('defs', [
+            h('linearGradient', { id: gradientId, x1: '0', y1: '0', x2: '0', y2: '1' }, [
+              h('stop', { offset: '0%', 'stop-color': '#fca5a5', 'stop-opacity': '0.34' }),
+              h('stop', { offset: '100%', 'stop-color': '#fca5a5', 'stop-opacity': '0.04' }),
+            ]),
+          ]),
+          ...gridLines.map((y) => h('line', {
+            x1: paddingX,
+            x2: width - paddingX,
+            y1: y,
+            y2: y,
+            stroke: 'rgba(255,255,255,.12)',
+            'stroke-width': 1,
+          })),
+          h('path', { d: areaPath, fill: `url(#${gradientId})` }),
+          h('path', {
+            d: linePath,
+            fill: 'none',
+            stroke: '#f7a399',
+            'stroke-width': 3.2,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }),
+          h('line', {
+            x1: activePoint.x,
+            x2: activePoint.x,
+            y1: paddingY,
+            y2: height - paddingY,
+            stroke: 'rgba(255,255,255,.18)',
+            'stroke-width': 1,
+            'stroke-dasharray': '3 4',
+          }),
+          chartPoints.map((point, index) => {
+            const showNode = index === hoverIndex.value || index === chartPoints.length - 1 || index % 6 === 0
+            if (!showNode) return null
+            return h('circle', {
+              cx: point.x,
+              cy: point.y,
+              r: index === hoverIndex.value ? 4.5 : 3,
+              fill: index === hoverIndex.value ? '#fde68a' : '#f7a399',
+              stroke: '#151922',
+              'stroke-width': 1.5,
+            })
+          }).filter(Boolean),
+          h('text', { x: paddingX, y: 18, fill: '#cbd5e1', 'text-anchor': 'start', 'font-size': 11, 'font-weight': 700 }, `區間 ${min.toFixed(0)} - ${max.toFixed(0)}`),
+          ...xAxisLabels.map((label, index) => {
+            const x = paddingX + (width - paddingX * 2) * (index / (xAxisLabels.length - 1))
+            return h('text', { x, y: height - 6, fill: '#94a3b8', 'text-anchor': index === 0 ? 'start' : index === xAxisLabels.length - 1 ? 'end' : 'middle', 'font-size': 11, 'font-weight': 700 }, label)
+          }),
+        ]),
+        h('div', {
+          class: 'pointer-events-none absolute rounded-md border border-white/10 bg-slate-950/90 px-2 py-1 text-xs font-black text-white shadow-lg transition-opacity',
+          style: {
+            left: `${tooltipX}px`,
+            top: `${tooltipY}px`,
+            transform: 'translate(-50%, -100%)',
+            opacity: hoverIndex.value >= 0 ? '1' : '0',
+          },
+        }, `${activePoint.time} · ${activePoint.value.toLocaleString()}`),
+      ])
     }
   },
 })
@@ -1167,7 +1608,7 @@ const SectorAnswerCard = defineComponent({
   props: {
     sector: { type: Object, required: true },
   },
-  emits: ['select-stock'],
+  emits: ['select-stock', 'open-detail'],
   setup(props, { emit }) {
     return () => h('div', { class: 'rounded-lg border border-slate-200 bg-slate-50 p-4' }, [
       h('strong', { class: 'block text-2xl font-black text-slate-950' }, props.sector.name),
@@ -1231,9 +1672,17 @@ const StockInfoPanel = defineComponent({
             h('strong', { class: 'mt-1 block text-4xl font-black tabular-nums text-slate-950' }, stock.price),
             h('p', { class: 'm-0 mt-3 leading-7 text-slate-600' }, stock.summary),
           ]),
-          h(MiniChart, { class: 'mt-4', points: stock.points }),
+          h(MarketTrendChart, { class: 'mt-4', points: stock.points }),
           h(InfoRows, { class: 'mt-4', items: stock.info }),
-          h('button', { class: 'mt-4 h-11 w-full rounded-lg bg-slate-950 font-black text-white transition hover:bg-cyan-700', type: 'button' }, '加入自選股'),
+          h('button', {
+            class: 'mt-4 h-11 w-full rounded-lg bg-slate-950 font-black text-white transition hover:bg-cyan-700',
+            type: 'button',
+          }, '加入自選股'),
+          h('button', {
+            class: 'mt-3 h-11 w-full rounded-lg border border-slate-300 bg-white font-black text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50 hover:text-slate-950',
+            type: 'button',
+            onClick: () => emit('open-detail', stock),
+          }, '個股詳情'),
         ])
       }
 

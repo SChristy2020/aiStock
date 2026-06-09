@@ -2,6 +2,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import quote
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -12,6 +13,7 @@ TWSE_BASE_URL = "https://openapi.twse.com.tw/v1"
 TPEX_BASE_URL = "https://www.tpex.org.tw/openapi/v1"
 TAIPEI_TZ = timezone(timedelta(hours=8))
 CACHE_TTL_SECONDS = 300
+YAHOO_CHART_URL_TEMPLATE = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}.TW?range=6mo&interval=1d"
 
 _official_context_cache: dict[str, dict[str, Any]] = {}
 _official_dataset_cache: dict[str, dict[str, Any]] = {}

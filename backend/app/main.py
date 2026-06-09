@@ -425,11 +425,23 @@ def build_stock_quote(
     if price is None:
         price = last_candle.get("close")
 
+    meta_change = parse_number(meta.get("regularMarketChange"))
+    meta_change_percent = parse_number(str(meta.get("regularMarketChangePercent", "")).replace("%", ""))
     stock_change = stock.get("changeAmount") if stock else None
-    stock_previous_close = (price - stock_change) if price is not None and stock_change is not None else None
-    previous_close = stock_previous_close or parse_number(meta.get("chartPreviousClose")) or previous_candle.get("close")
-    change = stock_change if stock_change is not None else ((price - previous_close) if price is not None and previous_close else 0)
-    change_percent = (change / previous_close * 100) if previous_close else (stock.get("changePercent") if stock else 0)
+    stock_change_percent = stock.get("changePercent") if stock else None
+
+    previous_close = previous_candle.get("close") or parse_number(meta.get("chartPreviousClose")) or parse_number(meta.get("previousClose"))
+    change = meta_change
+    if change is None and price is not None and previous_close is not None:
+        change = price - previous_close
+    if change is None and stock_change is not None:
+        change = stock_change
+    if change is None:
+        change = 0
+
+    change_percent = meta_change_percent
+    if change_percent is None:
+        change_percent = (change / previous_close * 100) if previous_close else (stock_change_percent if stock_change_percent is not None else 0)
     high = last_candle.get("high") or parse_number(meta.get("regularMarketDayHigh"))
     low = last_candle.get("low") or parse_number(meta.get("regularMarketDayLow"))
     amplitude = ((high - low) / previous_close * 100) if high and low and previous_close else 0
