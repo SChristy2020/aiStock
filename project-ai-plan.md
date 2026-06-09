@@ -1407,13 +1407,13 @@ Intent Router 負責判斷使用者問題屬於哪一種分析類型。
 MVP 先支援：
 
 ```text
-[ ] stock_analysis 個股分析
-[ ] market_summary 大盤分析
-[ ] sector_analysis 類股分析
-[ ] news_summary 新聞摘要
-[ ] watchlist_review 自選股追蹤
-[ ] risk_check 風險檢查
-[ ] general_question 一般問題
+[x] stock_analysis 個股分析
+[x] market_summary 大盤分析
+[x] sector_analysis 類股分析
+[x] news_summary 新聞摘要
+[x] watchlist_review 自選股追蹤
+[x] risk_check 風險檢查
+[x] general_question 一般問題
 ```
 
 判斷範例：

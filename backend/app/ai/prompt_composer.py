@@ -2,6 +2,7 @@ import json
 
 from app.ai.templates.market_summary import build_market_follow_ups, build_market_sections
 from app.ai.templates.news_impact import build_news_follow_ups, build_news_sections
+from app.ai.templates.risk_check import build_risk_follow_ups, build_risk_sections
 from app.ai.templates.sector_analysis import build_sector_follow_ups, build_sector_sections
 from app.ai.templates.stock_analysis import build_stock_follow_ups, build_stock_sections
 from app.ai.templates.watchlist_review import build_watchlist_follow_ups, build_watchlist_sections
@@ -37,4 +38,6 @@ def _sections_for_intent(intent_key: str) -> tuple[list[str], list[str]]:
         return build_watchlist_sections(), build_watchlist_follow_ups()
     if intent_key == "news":
         return build_news_sections(), build_news_follow_ups()
+    if intent_key == "risk":
+        return build_risk_sections(), build_risk_follow_ups()
     return build_market_sections(), build_market_follow_ups()
